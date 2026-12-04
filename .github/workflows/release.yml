@@ -11,6 +11,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Waits for Max's approval in GitHub before publishing. The npm trusted
+    # publisher is bound to this environment, so a tag push alone cannot publish.
+    environment: npm
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
