@@ -118,6 +118,33 @@ describe("runOneShot", () => {
     expect(err()).toContain("unknown model slug: nope");
   });
 
+  it("suggests close slugs for an unknown compare slug and still exits 1", async () => {
+    const { io, out, err } = capture();
+    const code = await runOneShot(parseArgs(["compare", "--demo", "kestrel-1", "nimbus"]), io);
+    expect(code).toBe(1);
+    expect(out()).toBe("");
+    expect(err()).toBe(
+      "aaplot: unknown model slug: nimbus (did you mean nimbus-omni, nimbus-flow, nimbus-echo?) — list slugs with `aaplot models`\n",
+    );
+  });
+
+  it("plots cost per task by default and accepts the engineering axis", async () => {
+    const run = async (argv: string[]) => {
+      const { io, out } = capture();
+      expect(await runOneShot(parseArgs(argv), io)).toBe(0);
+      return JSON.parse(out()) as { x: string; y: string; x_label: string; y_label: string };
+    };
+    expect(await run(["plot", "--demo", "--json"])).toMatchObject({
+      x: "task_cost",
+      x_label: "cost per task (USD)",
+      y: "intelligence",
+    });
+    expect(await run(["plot", "--demo", "--json", "--y", "engineering"])).toMatchObject({
+      y: "engineering",
+      y_label: "Engineering Index",
+    });
+  });
+
   it("colors the plot only on a TTY without NO_COLOR", async () => {
     const run = async (env: NodeJS.ProcessEnv, isTTY: boolean) => {
       const chunks: string[] = [];

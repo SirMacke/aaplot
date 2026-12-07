@@ -24,7 +24,7 @@ describe("freeModelsResponseSchema", () => {
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data.tier).toBe("free");
-    expect(parsed.data.intelligence_index_version).toBe(4.1);
+    expect(parsed.data.intelligence_index_version).toBe(5);
     expect(parsed.data.pagination.has_more).toBe(true);
     expect(parsed.data.data).toHaveLength(3);
     expect(parsed.data.data[0]?.slug).toBe("kestrel-1");
@@ -52,7 +52,9 @@ describe("freeModelsResponseSchema", () => {
     });
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
-    expect(parsed.data.evaluations.artificial_analysis_coding_index).toBeNull();
+    expect(parsed.data.evaluations.artificial_analysis_engineering_index).toBeNull();
+    expect(parsed.data.evaluations.artificial_analysis_economics_index).toBeNull();
+    expect(parsed.data.artificial_analysis_intelligence_index_cost.cost_per_task).toBeUndefined();
     expect(parsed.data.performance_v3.mean_output_tokens_per_second).toBe(120);
     expect(parsed.data.performance_v3.mean_time_to_first_token_seconds).toBeNull();
     expect(parsed.data.release_date).toBeNull();
@@ -110,6 +112,31 @@ describe("freeModelsResponseSchema", () => {
     });
     expect(parsed.performance_v3.mean_output_tokens_per_second).toBeNull();
     expect(parsed.performance_v3.mean_time_to_first_token_seconds).toBeNull();
+  });
+
+  it("reads the v5 capability indexes and cost per task", () => {
+    const body = fixture("free-models-page1.json") as { data: Array<{ slug: string }> };
+    const model = freeModelSchema.parse(body.data.find((entry) => entry.slug === "kestrel-1"));
+    expect(model.evaluations).toMatchObject({
+      artificial_analysis_intelligence_index: 61.2,
+      artificial_analysis_engineering_index: 52.4,
+      artificial_analysis_finance_and_accounting_index: 57.7,
+      artificial_analysis_strategy_and_ops_index: 61.2,
+      artificial_analysis_legal_index: 56.2,
+      artificial_analysis_healthcare_and_medical_index: 56.7,
+      artificial_analysis_economics_index: 60.2,
+    });
+    expect(model.artificial_analysis_intelligence_index_cost).toMatchObject({
+      total_cost: 407,
+      cost_per_task: { total_cost: 0.28 },
+    });
+
+    // A capability index is null when one of its input evaluations is missing.
+    const partial = freeModelSchema.parse(
+      body.data.find((entry) => entry.slug === "nimbus-mini-3"),
+    );
+    expect(partial.evaluations.artificial_analysis_healthcare_and_medical_index).toBeNull();
+    expect(partial.evaluations.artificial_analysis_legal_index).toBe(60.8);
   });
 
   it("coerces string intelligence index versions", () => {

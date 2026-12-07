@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoModels, demoModelsResponse } from "../../src/api/demo.js";
-import { freeModelsResponseSchema } from "../../src/api/schemas.js";
+import { CAPABILITY_INDEX_KEYS, freeModelsResponseSchema } from "../../src/api/schemas.js";
 
 function medianOf(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -29,18 +29,39 @@ describe("demo dataset", () => {
     }
   });
 
-  it("gives every model a price, an index, and an index-run cost", () => {
+  it("gives every model a price, an index, a cost per task and an index-run cost", () => {
     for (const model of demoModels()) {
       const price = model.pricing.price_1m_output_tokens;
       const intelligence = model.evaluations.artificial_analysis_intelligence_index;
-      const cost = model.artificial_analysis_intelligence_index_cost.total_cost;
+      const cost = model.artificial_analysis_intelligence_index_cost;
       expect(price).not.toBeNull();
       expect(price).toBeGreaterThan(0);
       expect(intelligence).not.toBeNull();
       expect(intelligence).toBeGreaterThan(0);
-      expect(cost).not.toBeNull();
-      expect(cost).toBeGreaterThan(0);
+      expect(cost.cost_per_task?.total_cost).toBeGreaterThan(0);
+      // A v5 index run costs hundreds to thousands of dollars.
+      expect(cost.total_cost).toBeGreaterThanOrEqual(100);
+      expect(cost.total_cost).toBeLessThan(10_000);
     }
+  });
+
+  it("models Intelligence Index v5: capability indexes, no coding or agentic index", () => {
+    expect(demoModelsResponse().intelligence_index_version).toBe(5);
+    const models = demoModels();
+    for (const model of models) {
+      expect(model.evaluations).not.toHaveProperty("artificial_analysis_coding_index");
+      expect(model.evaluations).not.toHaveProperty("artificial_analysis_agentic_index");
+      expect(model.evaluations.artificial_analysis_engineering_index).toBeGreaterThan(0);
+    }
+    for (const key of CAPABILITY_INDEX_KEYS) {
+      expect(models.some((model) => (model.evaluations[key] ?? 0) > 0)).toBe(true);
+    }
+    // Like the live data, some models miss one capability index.
+    expect(
+      models.some(
+        (model) => model.evaluations.artificial_analysis_healthcare_and_medical_index === null,
+      ),
+    ).toBe(true);
   });
 
   it("spreads models across all four cost vs intelligence quadrants", () => {

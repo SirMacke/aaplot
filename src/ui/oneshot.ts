@@ -12,6 +12,7 @@ import {
   formatPlotJson,
   formatPlotText,
   missingCompareSlugs,
+  unknownSlugsMessage,
   type DatasetMeta,
 } from "../core/oneshot.js";
 import type { ModelTableFilters } from "../core/models-table.js";
@@ -29,7 +30,7 @@ export interface OneShotIo {
 
 export const DEMO_META: DatasetMeta = {
   source: "demo",
-  indexVersion: 4.1,
+  indexVersion: 5,
   updatedAt: null,
   stale: false,
 };
@@ -119,7 +120,7 @@ export async function runOneShot(args: CliArgs, io: OneShotIo): Promise<number> 
       const options = {
         filters,
         y: args.y ?? "intelligence",
-        x: args.x ?? "index_run_cost",
+        x: args.x ?? "task_cost",
         sortBy: args.plotSort ?? "intelligence",
         top: args.top ?? 25,
         ascii,
@@ -135,9 +136,7 @@ export async function runOneShot(args: CliArgs, io: OneShotIo): Promise<number> 
     case "compare": {
       const missing = missingCompareSlugs(models, args.slugs);
       if (missing.length > 0) {
-        io.stderr.write(
-          `aaplot: unknown model slug${missing.length > 1 ? "s" : ""}: ${missing.join(", ")} — list slugs with \`aaplot models\`\n`,
-        );
+        io.stderr.write(`aaplot: ${unknownSlugsMessage(models, missing)}\n`);
         return 1;
       }
       io.stdout.write(

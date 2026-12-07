@@ -1,6 +1,6 @@
 {
   "tier": "free",
-  "intelligence_index_version": 4.1,
+  "intelligence_index_version": 5,
   "pagination": {
     "page": 1,
     "page_size": 200,
@@ -19,13 +19,19 @@
       },
       "evaluations": {
         "artificial_analysis_intelligence_index": 61.2,
-        "artificial_analysis_coding_index": 52.4,
-        "artificial_analysis_agentic_index": 48.1
+        "artificial_analysis_coding_index": null,
+        "artificial_analysis_agentic_index": null,
+        "artificial_analysis_finance_and_accounting_index": 57.7,
+        "artificial_analysis_strategy_and_ops_index": 61.2,
+        "artificial_analysis_legal_index": 56.2,
+        "artificial_analysis_healthcare_and_medical_index": 56.7,
+        "artificial_analysis_engineering_index": 52.4,
+        "artificial_analysis_economics_index": 60.2
       },
       "artificial_analysis_intelligence_index_cost": {
-        "total_cost": 3.1,
+        "total_cost": 407,
         "cost_per_task": {
-          "total_cost": 0.03
+          "total_cost": 0.28
         }
       },
       "pricing": {
@@ -57,13 +63,19 @@
       },
       "evaluations": {
         "artificial_analysis_intelligence_index": 63.8,
-        "artificial_analysis_coding_index": 50.2,
-        "artificial_analysis_agentic_index": 51.6
+        "artificial_analysis_coding_index": null,
+        "artificial_analysis_agentic_index": null,
+        "artificial_analysis_finance_and_accounting_index": 63.3,
+        "artificial_analysis_strategy_and_ops_index": 67.8,
+        "artificial_analysis_legal_index": 60.8,
+        "artificial_analysis_healthcare_and_medical_index": null,
+        "artificial_analysis_engineering_index": 50.2,
+        "artificial_analysis_economics_index": 65.8
       },
       "artificial_analysis_intelligence_index_cost": {
-        "total_cost": 4.6,
+        "total_cost": 545,
         "cost_per_task": {
-          "total_cost": 0.04
+          "total_cost": 0.39
         }
       },
       "pricing": {
@@ -89,13 +101,19 @@
       },
       "evaluations": {
         "artificial_analysis_intelligence_index": 57.4,
-        "artificial_analysis_coding_index": 47.0,
-        "artificial_analysis_agentic_index": 42.3
+        "artificial_analysis_coding_index": null,
+        "artificial_analysis_agentic_index": null,
+        "artificial_analysis_finance_and_accounting_index": 54.9,
+        "artificial_analysis_strategy_and_ops_index": 60.4,
+        "artificial_analysis_legal_index": 56.4,
+        "artificial_analysis_healthcare_and_medical_index": 54.9,
+        "artificial_analysis_engineering_index": 47,
+        "artificial_analysis_economics_index": 57.4
       },
       "artificial_analysis_intelligence_index_cost": {
-        "total_cost": 2.2,
+        "total_cost": 315,
         "cost_per_task": {
-          "total_cost": 0.02
+          "total_cost": 0.21
         }
       },
       "pricing": {

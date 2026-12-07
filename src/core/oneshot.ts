@@ -1,5 +1,14 @@
 import type { FreeModel } from "../api/schemas.js";
-import { modelValue } from "./metrics.js";
+import {
+  CAPABILITY_INDEXES,
+  capabilityIndex,
+  costPerTask,
+  engineeringIndex,
+  indexRunCost,
+  intelligenceIndex,
+  modelValue,
+  valueFloor,
+} from "./metrics.js";
 import {
   COMPARE_LABEL_WIDTH,
   COMPARE_COL_MAX,
@@ -9,9 +18,11 @@ import {
   winnerFlags,
 } from "./compare-table.js";
 import {
+  VALUE_DEFINITION,
   formatCurrency,
   formatNumber,
   formatRelease,
+  formatValue,
   prepareModelTable,
   type ModelSortField,
   type ModelTableFilters,
@@ -43,9 +54,17 @@ export interface ModelRecord {
   creator: string;
   release_date: string | null;
   intelligence_index: number | null;
-  coding_index: number | null;
-  agentic_index: number | null;
+  engineering_index: number | null;
+  finance_and_accounting_index: number | null;
+  legal_index: number | null;
+  healthcare_and_medical_index: number | null;
+  strategy_and_ops_index: number | null;
+  economics_index: number | null;
+  /** Intelligence ÷ cost per task; null below the dataset's value floor. */
   value: number | null;
+  /** USD per Intelligence Index task: the cost aaplot ranks and plots by. */
+  cost_per_task: number | null;
+  /** USD for the whole Intelligence Index run. */
   index_run_cost: number | null;
   price_1m_input_tokens: number | null;
   price_1m_output_tokens: number | null;
@@ -85,17 +104,29 @@ function roundTo(value: number | null, digits = 4): number | null {
   return Math.round(value * factor) / factor;
 }
 
-export function modelRecord(model: FreeModel): ModelRecord {
+/** `floor` is `valueFloor` of the whole dataset. */
+export function modelRecord(model: FreeModel, floor: number | null): ModelRecord {
+  const capability = Object.fromEntries(
+    CAPABILITY_INDEXES.map((index) => [index.jsonKey, capabilityIndex(model, index.key)]),
+  ) as Pick<
+    ModelRecord,
+    | "engineering_index"
+    | "finance_and_accounting_index"
+    | "legal_index"
+    | "healthcare_and_medical_index"
+    | "strategy_and_ops_index"
+    | "economics_index"
+  >;
   return {
     slug: model.slug,
     name: model.name,
     creator: model.model_creator.name,
     release_date: model.release_date,
-    intelligence_index: model.evaluations.artificial_analysis_intelligence_index,
-    coding_index: model.evaluations.artificial_analysis_coding_index,
-    agentic_index: model.evaluations.artificial_analysis_agentic_index,
-    value: roundTo(modelValue(model)),
-    index_run_cost: model.artificial_analysis_intelligence_index_cost.total_cost,
+    intelligence_index: intelligenceIndex(model),
+    ...capability,
+    value: roundTo(modelValue(model, floor)),
+    cost_per_task: costPerTask(model),
+    index_run_cost: indexRunCost(model),
     price_1m_input_tokens: model.pricing.price_1m_input_tokens,
     price_1m_output_tokens: model.pricing.price_1m_output_tokens,
     price_1m_cache_hit_tokens: model.pricing.price_1m_cache_hit_tokens,
@@ -148,41 +179,38 @@ export function formatModelsJson(
   options: ModelsOutputOptions,
 ): string {
   const rows = selectModels(models, options);
+  const floor = valueFloor(models);
   return toJson({
     ...metaJson(meta),
     filters: filtersJson(options.filters),
     sort: options.sort,
     count: rows.length,
-    models: rows.map(modelRecord),
+    models: rows.map((model) => modelRecord(model, floor)),
   });
 }
 
 interface TextColumn {
   header: string;
   align: "left" | "right";
-  cell: (model: FreeModel, rank: number) => string;
+  cell: (model: FreeModel, row: { rank: number; floor: number | null }) => string;
 }
 
 const MODEL_TEXT_COLUMNS: readonly TextColumn[] = [
-  { header: "#", align: "right", cell: (_model, rank) => String(rank) },
+  { header: "#", align: "right", cell: (_model, row) => String(row.rank) },
   { header: "slug", align: "left", cell: (model) => model.slug },
   { header: "creator", align: "left", cell: (model) => model.model_creator.name },
   {
     header: "intel",
     align: "right",
-    cell: (model) => formatNumber(model.evaluations.artificial_analysis_intelligence_index),
+    cell: (model) => formatNumber(intelligenceIndex(model)),
   },
+  { header: "eng", align: "right", cell: (model) => formatNumber(engineeringIndex(model)) },
   {
-    header: "code",
+    header: "value",
     align: "right",
-    cell: (model) => formatNumber(model.evaluations.artificial_analysis_coding_index),
+    cell: (model, row) => formatValue(modelValue(model, row.floor)),
   },
-  { header: "value", align: "right", cell: (model) => formatNumber(modelValue(model)) },
-  {
-    header: "idx$",
-    align: "right",
-    cell: (model) => formatCurrency(model.artificial_analysis_intelligence_index_cost.total_cost),
-  },
+  { header: "$/task", align: "right", cell: (model) => formatCurrency(costPerTask(model)) },
   {
     header: "out$/1M",
     align: "right",
@@ -203,8 +231,9 @@ export function formatModelsText(
 ): string {
   const rows = selectModels(models, options);
   if (rows.length === 0) return `no models match the filters\n${footer(meta)}\n`;
+  const floor = valueFloor(models);
   const cells = rows.map((model, index) =>
-    MODEL_TEXT_COLUMNS.map((column) => column.cell(model, index + 1)),
+    MODEL_TEXT_COLUMNS.map((column) => column.cell(model, { rank: index + 1, floor })),
   );
   const widths = MODEL_TEXT_COLUMNS.map((column, columnIndex) =>
     Math.max(column.header.length, ...cells.map((row) => (row[columnIndex] ?? "").length)),
@@ -225,7 +254,7 @@ export function formatModelsText(
     header,
     ...body,
     "",
-    `${rows.length} models · sorted by ${options.sort} (desc) · value = intelligence / index-run $`,
+    `${rows.length} models · sorted by ${options.sort} (desc) · ${VALUE_DEFINITION}`,
     footer(meta),
     "",
   ].join("\n");
@@ -242,6 +271,7 @@ function plotInput(models: FreeModel[], options: PlotOutputOptions) {
     x: options.x,
     top: options.top,
     sortBy: options.sortBy,
+    valueFloor: valueFloor(models),
   };
   return { filtered, info: modelsToPoints(filtered, modelOptions), modelOptions };
 }
@@ -325,11 +355,54 @@ export function missingCompareSlugs(models: FreeModel[], slugs: string[]): strin
   return [...new Set(slugs)].filter((slug) => !known.has(slug));
 }
 
+/**
+ * Up to `limit` known slugs close to a mistyped one: slugs that start with it,
+ * then slugs that contain it, then models whose name contains it. Within each
+ * group the shortest slug comes first (the least extra typing: `claude-opus-5`
+ * before its `-high` and `-xhigh` variants), then the smartest model.
+ */
+export function suggestCompareSlugs(models: FreeModel[], slug: string, limit = 3): string[] {
+  const query = slug.trim().toLowerCase();
+  if (query === "") return [];
+  const spaced = query.replace(/[-_]+/g, " ");
+  const ranked: Array<{ model: FreeModel; tier: number }> = [];
+  for (const model of models) {
+    const candidate = model.slug.toLowerCase();
+    const name = model.name.toLowerCase();
+    const tier = candidate.startsWith(query)
+      ? 0
+      : candidate.includes(query)
+        ? 1
+        : name.includes(query) || name.includes(spaced)
+          ? 2
+          : null;
+    if (tier !== null) ranked.push({ model, tier });
+  }
+  ranked.sort(
+    (left, right) =>
+      left.tier - right.tier ||
+      left.model.slug.length - right.model.slug.length ||
+      (intelligenceIndex(right.model) ?? -1) - (intelligenceIndex(left.model) ?? -1) ||
+      left.model.slug.localeCompare(right.model.slug),
+  );
+  return [...new Set(ranked.map((entry) => entry.model.slug))].slice(0, limit);
+}
+
+/** The `unknown model slug` message for `aaplot compare`, with close matches per slug. */
+export function unknownSlugsMessage(models: FreeModel[], missing: string[]): string {
+  const parts = missing.map((slug) => {
+    const suggestions = suggestCompareSlugs(models, slug);
+    return suggestions.length > 0 ? `${slug} (did you mean ${suggestions.join(", ")}?)` : slug;
+  });
+  return `unknown model slug${missing.length > 1 ? "s" : ""}: ${parts.join(", ")} — list slugs with \`aaplot models\``;
+}
+
 export function formatCompareJson(models: FreeModel[], meta: DatasetMeta, slugs: string[]): string {
   const resolved = resolveCompareModels(models, slugs);
+  const floor = valueFloor(models);
   const metrics = COMPARE_METRICS.filter((metric) => metric.better !== null).map((metric) => {
     const winners = winnerFlags(
-      resolved.map((model) => metric.value(model)),
+      resolved.map((model) => metric.value(model, floor)),
       metric.better,
     );
     return {
@@ -339,7 +412,7 @@ export function formatCompareJson(models: FreeModel[], meta: DatasetMeta, slugs:
       values: Object.fromEntries(
         resolved.map((model) => [
           model.slug,
-          metric.id === "release" ? model.release_date : roundTo(metric.value(model)),
+          metric.id === "release" ? model.release_date : roundTo(metric.value(model, floor)),
         ]),
       ),
       winners: resolved.filter((_model, index) => winners[index]).map((model) => model.slug),
@@ -348,7 +421,7 @@ export function formatCompareJson(models: FreeModel[], meta: DatasetMeta, slugs:
   return toJson({
     ...metaJson(meta),
     slugs: resolved.map((model) => model.slug),
-    models: resolved.map(modelRecord),
+    models: resolved.map((model) => modelRecord(model, floor)),
     metrics,
   });
 }
@@ -356,7 +429,7 @@ export function formatCompareJson(models: FreeModel[], meta: DatasetMeta, slugs:
 export function formatCompareText(models: FreeModel[], meta: DatasetMeta, slugs: string[]): string {
   const resolved = resolveCompareModels(models, slugs);
   const width = COMPARE_LABEL_WIDTH + 1 + resolved.length * COMPARE_COL_MAX;
-  const table = formatCompareTable(resolved, width)
+  const table = formatCompareTable(resolved, width, valueFloor(models))
     .split("\n")
     .map((line) => line.trimEnd())
     .join("\n");

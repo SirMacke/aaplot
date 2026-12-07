@@ -22,25 +22,51 @@ export const modelCreatorSchema = z
   .passthrough();
 export type ModelCreator = z.infer<typeof modelCreatorSchema>;
 
+/**
+ * The six Capability Indexes that joined the Intelligence Index in v5. Each is
+ * null when any of its input evaluations is missing. The Coding and Agentic
+ * indexes are retired: the API still sends the keys, always null.
+ */
+export const CAPABILITY_INDEX_KEYS = [
+  "artificial_analysis_engineering_index",
+  "artificial_analysis_finance_and_accounting_index",
+  "artificial_analysis_strategy_and_ops_index",
+  "artificial_analysis_legal_index",
+  "artificial_analysis_healthcare_and_medical_index",
+  "artificial_analysis_economics_index",
+] as const;
+export type CapabilityIndexKey = (typeof CAPABILITY_INDEX_KEYS)[number];
+
+export type FreeEvaluations = {
+  artificial_analysis_intelligence_index: number | null;
+} & Record<CapabilityIndexKey, number | null>;
+
 export const freeEvaluationsSchema = z
   .object({
     artificial_analysis_intelligence_index: nullishNumber.optional(),
-    artificial_analysis_coding_index: nullishNumber.optional(),
-    artificial_analysis_agentic_index: nullishNumber.optional(),
+    artificial_analysis_engineering_index: nullishNumber.optional(),
+    artificial_analysis_finance_and_accounting_index: nullishNumber.optional(),
+    artificial_analysis_strategy_and_ops_index: nullishNumber.optional(),
+    artificial_analysis_legal_index: nullishNumber.optional(),
+    artificial_analysis_healthcare_and_medical_index: nullishNumber.optional(),
+    artificial_analysis_economics_index: nullishNumber.optional(),
   })
   .passthrough()
   .transform((evaluations) => ({
     ...evaluations,
     artificial_analysis_intelligence_index:
       evaluations.artificial_analysis_intelligence_index ?? null,
-    artificial_analysis_coding_index: evaluations.artificial_analysis_coding_index ?? null,
-    artificial_analysis_agentic_index: evaluations.artificial_analysis_agentic_index ?? null,
+    artificial_analysis_engineering_index:
+      evaluations.artificial_analysis_engineering_index ?? null,
+    artificial_analysis_finance_and_accounting_index:
+      evaluations.artificial_analysis_finance_and_accounting_index ?? null,
+    artificial_analysis_strategy_and_ops_index:
+      evaluations.artificial_analysis_strategy_and_ops_index ?? null,
+    artificial_analysis_legal_index: evaluations.artificial_analysis_legal_index ?? null,
+    artificial_analysis_healthcare_and_medical_index:
+      evaluations.artificial_analysis_healthcare_and_medical_index ?? null,
+    artificial_analysis_economics_index: evaluations.artificial_analysis_economics_index ?? null,
   }));
-export type FreeEvaluations = {
-  artificial_analysis_intelligence_index: number | null;
-  artificial_analysis_coding_index: number | null;
-  artificial_analysis_agentic_index: number | null;
-};
 
 export const indexCostSchema = z
   .object({
@@ -105,8 +131,12 @@ const emptyIndexCost = (): IndexCost => ({ total_cost: null, cost_per_task: unde
 
 const emptyEvaluations = (): FreeEvaluations => ({
   artificial_analysis_intelligence_index: null,
-  artificial_analysis_coding_index: null,
-  artificial_analysis_agentic_index: null,
+  artificial_analysis_engineering_index: null,
+  artificial_analysis_finance_and_accounting_index: null,
+  artificial_analysis_strategy_and_ops_index: null,
+  artificial_analysis_legal_index: null,
+  artificial_analysis_healthcare_and_medical_index: null,
+  artificial_analysis_economics_index: null,
 });
 
 const emptyPricing = (): z.infer<typeof freePricingSchema> => ({

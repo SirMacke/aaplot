@@ -35,33 +35,38 @@ Deps: `ink`, `react`, `zod`, `env-paths` (config/cache dirs). Tests: `vitest`. B
 
 ## API facts that shape the design
 
-Verified against the API docs, Aug 2026.
+Verified against the API docs, Aug 2026; Intelligence Index v5 rows verified against the live free API, 2026-12-07.
 
 | Fact | Detail | Consequence |
 |---|---|---|
 | Auth | Every request needs `x-api-key`. No anonymous access | Onboarding screen in the TUI; no way around the key |
 | Free endpoint | `GET /api/v2/language/models/free` (`/language/models` is Pro+ and 403s on free keys) | Free tier is the default mode |
-| Free fields | Name, slug, creator, release date, Intelligence/Coding/Agentic indices, mean speed/latency (`performance_v3`; the old `performance` medians are null from 2026-12-10 and end-to-end time is not on the free tier), input/output/cache pricing, index-run cost | Enough for the flagship quadrant chart |
+| Free fields | Name, slug, creator, release date, Intelligence Index, six Capability Indexes (Engineering, Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Economics), mean speed/latency (`performance_v3`; the old `performance` medians are null from 2026-12-10 and end-to-end time is not on the free tier), input/output/cache pricing, index cost: per task (`cost_per_task.total_cost`) and for the whole run (`total_cost`) | Enough for the flagship quadrant chart |
+| Retired fields | `artificial_analysis_coding_index` and `artificial_analysis_agentic_index` are still sent, always null: Artificial Analysis no longer publishes them | No Code/Agentic column, row, plot axis or JSON key. Engineering is the closest successor to Coding |
+| Capability Indexes | Versioned separately from the Intelligence Index; null when any input evaluation is missing (Healthcare is the sparsest) | Schema fields are nullish; shown as `—` |
+| Cost per task | The website's leaderboard shows cost per Intelligence Index task (about $0.005–$27), not the run total (median about $1k, up to about $22k). A few unmeasured models report exactly $0.00 | Cost per task is the cost everywhere: column, sort, filters, plot X, value. $0.00 counts as missing |
 | Not free | Per-benchmark scores, blended pricing, percentiles, context window, params, modalities (Pro, 500 req/day) | `--pro` mode in v1.1 unlocks richer views when a Pro key exists |
 | Free media endpoints | TTS, image, video, music arenas — ELO + CI rankings | Media tab is free scope |
 | Rate limit | 100 req/day, fixed 24h window, shared org-wide. Headers: `X-RateLimit-Limit/Remaining/Reset`, `X-AA-Tier` | 24h cache is mandatory; quota shown in footer |
-| Pagination | `page_size=200`, ~2 pages (~400 language models) | Client pages once and caches the merged dataset |
+| Pagination | `page_size=200`, 4 pages (~800 language models; about 170 have an Intelligence Index, about 150 a cost) | Client pages once and caches the merged dataset |
 | Perf-over-time | Commercial only | `watch` mode: commercial keys only, stretch |
 | Attribution | Required at all tiers: visible byline/footer | Footer on every screen + README credit |
-| Index versioning | Intelligence Index v4.1; scores change meaning across majors | Print index version next to scores |
+| Index versioning | Intelligence Index v5 (v5.0.2); scores change meaning across majors: v5 scores run lower, the top model is around 65 | Print index version next to scores |
 | Errors | 400/401/403/404/429/500, JSON `error`, `Retry-After` on 429 | Friendly messages; backoff on 500 |
 
 ### Value metric (free tier only)
 
-No blended pricing on free, but `artificial_analysis_intelligence_index_cost.total_cost` (dollar cost of one full index run) is exposed. Value = `intelligence_index / total_cost` — a metric the website doesn't show and the competitor doesn't compute. Default sort.
+No blended pricing on free, but `artificial_analysis_intelligence_index_cost.cost_per_task.total_cost` (dollar cost of one Intelligence Index task) is exposed. Value = `intelligence_index / cost per task` — a metric the website doesn't show and the competitor doesn't compute. Default sort of `aaplot models`.
+
+Only the upper half by intelligence gets a value: models at or above the median Intelligence Index of all models with a cost, computed over the whole dataset before any filter. Without that floor an intelligence-10 model at $0.005 per task tops the ranking and the ten smartest models land around rank 60–146. Models below the floor show `—` and sort last.
 
 ## Scope: the website in terminal
 
 Tabs (left-right or number keys), each a panel:
 
-- **Models** — sortable table (intel / code / value / cost / speed / release). `/` filter, `--creator`/`--min-quality`/`--max-cost`/`--cheap` presets. Enter → detail card (all free fields).
-- **Plot** — the centerpiece. Quadrant scatter: X = $/1M output tokens (log), Y = Intelligence Index or speed (tokens/s) or coding index. Median quadrant lines + corner labels. Letter markers + legend (see risks). Default `--top 25`, sorted by **intelligence** so all four quadrants stay populated (value-sort clusters left and empties "pricey + smart"); `--sort value` available. Models-table default sort stays value.
-- **Compare** — side-by-side rows for chosen slugs.
+- **Models** — sortable table (intel / eng / value / cost per task / speed / release). `/` filter, `--creator`/`--min-quality`/`--max-cost`/`--cheap` presets (`--max-cost` and `--cheap` work on cost per task). Enter → detail card (all free fields, including the six Capability Indexes).
+- **Plot** — the centerpiece. Quadrant scatter: X = cost per task or $/1M output tokens (log), Y = Intelligence Index, Engineering Index or speed (tokens/s). Median quadrant lines + corner labels. Letter markers + legend (see risks). Default `--top 25`, sorted by **intelligence** so all four quadrants stay populated (value-sort clusters left and empties "pricey + smart"); `--sort value` available. Models-table default sort stays value.
+- **Compare** — side-by-side rows for chosen slugs: intelligence, the six Capability Indexes, speed, latency, value, cost per task, prices, release.
 - **Media** — arena ELO tables: TTS / image / video / img2vid / music.
 - **Help** — `?` overlay with keybindings.
 

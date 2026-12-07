@@ -9,6 +9,7 @@ import {
   formatCompareCell,
   resolveCompareModels,
 } from "../../core/compare-table.js";
+import { valueFloor } from "../../core/metrics.js";
 import { persistPlotPins } from "../pin-persistence.js";
 import { setState, useAppState } from "../store.js";
 
@@ -26,7 +27,8 @@ export function CompareTab(props: CompareTabProps) {
   const offset = clampCompareOffset(compareOffset, resolved.length, visible);
   const end = offset + visible;
   const canPage = resolved.length > visible;
-  const rows = buildCompareRows(resolved);
+  const floor = React.useMemo(() => valueFloor(props.models), [props.models]);
+  const rows = buildCompareRows(resolved, floor);
 
   useInput((input) => {
     if (input === "[" || input === ",") {

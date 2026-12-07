@@ -73,7 +73,7 @@ describe("parseArgs one-shot commands", () => {
     const args = parseArgs([
       "plot",
       "--y",
-      "coding",
+      "engineering",
       "--x",
       "output-price",
       "--sort",
@@ -84,13 +84,36 @@ describe("parseArgs one-shot commands", () => {
       "30",
     ]);
     expect(args.command).toBe("plot");
-    expect(args.y).toBe("coding");
+    expect(args.y).toBe("engineering");
     expect(args.x).toBe("output_price");
     expect(args.plotSort).toBe("value");
     expect(args.sort).toBeNull();
     expect(args.width).toBe(80);
     expect(args.height).toBe(30);
     expect(args.error).toBeNull();
+  });
+
+  it("takes the v5 axis and sort names and rejects the retired ones", () => {
+    expect(parseArgs(["plot", "--x", "task-cost"]).x).toBe("task_cost");
+    expect(parseArgs(["plot", "--x", "task_cost"]).x).toBe("task_cost");
+    expect(parseArgs(["plot", "--sort", "engineering"]).plotSort).toBe("engineering");
+    expect(parseArgs(["models", "--sort", "eng"]).sort).toBe("eng");
+
+    expect(parseArgs(["plot", "--x", "index-run-cost"]).error).toBe(
+      "--x must be one of task-cost|output-price",
+    );
+    expect(parseArgs(["plot", "--x", "constructor"]).error).toMatch(/--x must be one of/);
+    for (const y of ["coding", "agentic"]) {
+      expect(parseArgs(["plot", "--y", y]).error).toBe(
+        "--y must be one of intelligence|engineering|speed",
+      );
+      expect(parseArgs(["plot", "--sort", y]).error).toBe(
+        "--sort must be one of intelligence|engineering|speed|value",
+      );
+    }
+    expect(parseArgs(["models", "--sort", "code"]).error).toBe(
+      "--sort must be one of intel|eng|value|cost|speed|release",
+    );
   });
 
   it("collects compare slugs in order", () => {

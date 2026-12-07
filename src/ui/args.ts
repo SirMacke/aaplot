@@ -1,5 +1,5 @@
 import { MODEL_SORT_FIELDS, type ModelSortField } from "../core/models-table.js";
-import type { SortField, XField, YField } from "../render/plot.js";
+import { Y_FIELDS, type SortField, type XField, type YField } from "../render/plot.js";
 
 export type CliCommand = "tui" | "models" | "plot" | "compare";
 
@@ -39,17 +39,17 @@ Options:
   --offline           use cached data only; never hit the network
   --creator <name>    filter Models to this creator
   --min-quality <n>   hide models below this Intelligence Index
-  --max-cost <n>      hide models above this index-run cost (USD)
-  --cheap             only models at or below the median output price
+  --max-cost <n>      hide models above this cost per task (USD)
+  --cheap             only models at or below the median cost per task
   -h, --help          show this help
 
 One-shot options (models / plot / compare):
   --json              machine-readable JSON on stdout
   --top <n>           models: limit rows (default all) · plot: points (default 25)
-  --sort <field>      models: intel|code|value|cost|speed|release (default value)
-                      plot: intelligence|coding|agentic|speed|value (default intelligence)
-  --y <field>         plot Y axis: intelligence|coding|agentic|speed (default intelligence)
-  --x <field>         plot X axis: index-run-cost|output-price (default index-run-cost)
+  --sort <field>      models: intel|eng|value|cost|speed|release (default value)
+                      plot: intelligence|engineering|speed|value (default intelligence)
+  --y <field>         plot Y axis: intelligence|engineering|speed (default intelligence)
+  --x <field>         plot X axis: task-cost|output-price (default task-cost)
   --width <n>         plot canvas width in cells (default 60)
   --height <n>        plot canvas height in rows (default fits the legend)
 
@@ -67,11 +67,11 @@ Unofficial; not affiliated with Artificial Analysis.
 `;
 
 const COMMANDS: readonly CliCommand[] = ["models", "plot", "compare"];
-const Y_FIELDS: readonly YField[] = ["intelligence", "coding", "agentic", "speed"];
 const PLOT_SORT_FIELDS: readonly SortField[] = [...Y_FIELDS, "value"];
-const X_FIELD_ALIASES: Record<string, XField> = {
-  "index-run-cost": "index_run_cost",
-  index_run_cost: "index_run_cost",
+/** Flag spelling, plus the snake_case spelling that `plot --json` prints. */
+const X_FIELD_FLAGS: Record<string, XField> = {
+  "task-cost": "task_cost",
+  task_cost: "task_cost",
   "output-price": "output_price",
   output_price: "output_price",
 };
@@ -166,9 +166,12 @@ export function parseArgs(argv: string[]): CliArgs {
       index++;
     } else if (arg === "--x") {
       const value = argv[index + 1];
-      const field = value === undefined ? undefined : X_FIELD_ALIASES[value];
+      const field =
+        value !== undefined && Object.hasOwn(X_FIELD_FLAGS, value)
+          ? X_FIELD_FLAGS[value]
+          : undefined;
       if (field === undefined) {
-        fail("--x must be one of index-run-cost|output-price");
+        fail("--x must be one of task-cost|output-price");
         continue;
       }
       args.x = field;
