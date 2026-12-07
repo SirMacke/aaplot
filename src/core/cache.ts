@@ -5,8 +5,16 @@ import type { RateLimit } from "../api/schemas.js";
 
 export const DAY_MS = 86_400_000;
 
+/**
+ * Bump when the shape of cached data changes. Entries are stored after schema
+ * parsing and read back without re-validation, so an entry written by an older
+ * format is treated as a miss and refetched. v2: models carry `performance_v3`
+ * instead of `performance`.
+ */
+export const CACHE_VERSION = 2;
+
 interface CacheRecord<T> {
-  version: 1;
+  version: number;
   storedAt: number;
   expiresAt: number;
   rateLimit: RateLimit | null;
@@ -53,6 +61,7 @@ export class FileCache {
     if (
       record === null ||
       typeof record !== "object" ||
+      record.version !== CACHE_VERSION ||
       !("data" in record) ||
       typeof record.storedAt !== "number" ||
       typeof record.expiresAt !== "number"
@@ -73,7 +82,7 @@ export class FileCache {
     await mkdir(this.dir, { recursive: true });
     const timestamp = this.now();
     const record: CacheRecord<T> = {
-      version: 1,
+      version: CACHE_VERSION,
       storedAt: timestamp,
       expiresAt: timestamp + this.ttlMs,
       rateLimit,

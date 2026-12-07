@@ -70,7 +70,7 @@ aaplot compare gpt-5 claude-opus-4-7 --json
 - `models` defaults to value sort (intelligence ÷ index-run cost), all rows.
 - `plot` prints the quadrant chart with its full legend (default top 25 by intelligence). Colour is used only on a TTY and never when `NO_COLOR` is set. `--json` returns the plotted points, medians and each point's quadrant instead of the chart: `quadrant` is the display label, which follows the Y axis (`cheap + smart`, `cheap + fast`, …), and `quadrant_id` is a stable key for scripts, one of `cheap_high`, `pricey_high`, `cheap_low`, `pricey_low` (cheap = x at or below the median, high = y at or above it).
 - `compare` marks the best model per metric with ★; `--json` lists each metric's values and `winners`. An unknown slug exits 1.
-- JSON fields are flat snake_case (`intelligence_index`, `index_run_cost`, `price_1m_output_tokens`, …). Missing values are `null`, never 0. Every JSON document carries `attribution`, `source` (`demo` / `live` / `cache`), `index_version`, `updated_at` and `stale`.
+- JSON fields are flat snake_case (`intelligence_index`, `index_run_cost`, `price_1m_output_tokens`, …). Speed and latency are `mean_output_tokens_per_second` and `mean_time_to_first_token_seconds` (Artificial Analysis' 5-day means). Missing values are `null`, never 0. Every JSON document carries `attribution`, `source` (`demo` / `live` / `cache`), `index_version`, `updated_at` and `stale`.
 - Exit codes: 0 success, 1 data or lookup error (no key, offline with no cache, unknown slug), 2 usage error.
 
 ## Data and attribution

@@ -56,6 +56,11 @@ describe("buildCompareRows", () => {
     expect(byId.release?.cells.map((cell) => cell.winner)).toEqual([false, true]);
     expect(byId.ttft?.cells.every((cell) => !cell.winner)).toBe(true);
   });
+
+  it("has no end-to-end response time row", () => {
+    const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"));
+    expect(rows.map((row) => row.id)).not.toContain("e2e");
+  });
 });
 
 describe("compareLayout", () => {

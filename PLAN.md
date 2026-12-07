@@ -41,7 +41,7 @@ Verified against the API docs, Aug 2026.
 |---|---|---|
 | Auth | Every request needs `x-api-key`. No anonymous access | Onboarding screen in the TUI; no way around the key |
 | Free endpoint | `GET /api/v2/language/models/free` (`/language/models` is Pro+ and 403s on free keys) | Free tier is the default mode |
-| Free fields | Name, slug, creator, release date, Intelligence/Coding/Agentic indices, median speed/latency, input/output/cache pricing, index-run cost | Enough for the flagship quadrant chart |
+| Free fields | Name, slug, creator, release date, Intelligence/Coding/Agentic indices, mean speed/latency (`performance_v3`; the old `performance` medians are null from 2026-12-10 and end-to-end time is not on the free tier), input/output/cache pricing, index-run cost | Enough for the flagship quadrant chart |
 | Not free | Per-benchmark scores, blended pricing, percentiles, context window, params, modalities (Pro, 500 req/day) | `--pro` mode in v1.1 unlocks richer views when a Pro key exists |
 | Free media endpoints | TTS, image, video, music arenas — ELO + CI rankings | Media tab is free scope |
 | Rate limit | 100 req/day, fixed 24h window, shared org-wide. Headers: `X-RateLimit-Limit/Remaining/Reset`, `X-AA-Tier` | 24h cache is mandatory; quota shown in footer |

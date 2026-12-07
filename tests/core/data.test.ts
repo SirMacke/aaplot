@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,6 +137,49 @@ describe("DataService.loadModels", () => {
     expect(snapshot.fromCache).toBe(true);
     expect(snapshot.stale).toBe(true);
     expect(snapshot.models).toHaveLength(34);
+  });
+
+  it("refetches instead of reading a cache entry written before performance_v3", async () => {
+    const cache = new FileCache(dir);
+    await cache.set(FREE_MODELS_PATH, SNAPSHOT, SNAPSHOT.rateLimit);
+    const files = await readdir(dir);
+    const file = files[0];
+    if (file === undefined) throw new Error("expected a cache file");
+    const legacyModels = SNAPSHOT.models.map((model) => ({
+      ...model,
+      performance_v3: undefined,
+      performance: { median_output_tokens_per_second: 199 },
+    }));
+    await writeFile(
+      path.join(dir, file),
+      JSON.stringify({
+        version: 1,
+        storedAt: Date.now(),
+        expiresAt: Date.now() + 60_000,
+        rateLimit: SNAPSHOT.rateLimit,
+        data: { ...SNAPSHOT, models: legacyModels },
+      }),
+    );
+    const fetchFn = makeFetchMock(apiResponse());
+    const service = new DataService({
+      apiKey: "test-key",
+      cache,
+      client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
+    });
+
+    const snapshot = await service.loadModels();
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(snapshot.fromCache).toBe(false);
+    expect(snapshot.models[0]?.performance_v3.mean_output_tokens_per_second).toBe(240);
+
+    const offline = new DataService({
+      apiKey: "test-key",
+      cache,
+      offline: true,
+      client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
+    });
+    expect((await offline.loadModels()).fromCache).toBe(true);
   });
 
   it("throws when the fetch fails and there is no cache", async () => {

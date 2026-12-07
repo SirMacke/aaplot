@@ -35,10 +35,15 @@
         "price_1m_cache_write_tokens": 0.75
       },
       "performance": {
-        "median_output_tokens_per_second": 260,
-        "median_time_to_first_token_seconds": 0.5,
-        "median_time_to_first_answer_token_seconds": 2.4,
-        "median_end_to_end_response_time_seconds": 4.1
+        "median_output_tokens_per_second": null,
+        "median_time_to_first_token_seconds": null,
+        "median_time_to_first_answer_token_seconds": null,
+        "median_end_to_end_response_time_seconds": null
+      },
+      "performance_v3": {
+        "mean_output_tokens_per_second": 260,
+        "mean_time_to_first_token_seconds": 0.5,
+        "mean_time_to_first_answer_token_seconds": 2.4
       }
     },
     {
@@ -68,10 +73,15 @@
         "price_1m_cache_write_tokens": 0.13
       },
       "performance": {
-        "median_output_tokens_per_second": 350,
-        "median_time_to_first_token_seconds": 0.3,
-        "median_time_to_first_answer_token_seconds": 1.9,
-        "median_end_to_end_response_time_seconds": 3.4
+        "median_output_tokens_per_second": null,
+        "median_time_to_first_token_seconds": null,
+        "median_time_to_first_answer_token_seconds": null,
+        "median_end_to_end_response_time_seconds": null
+      },
+      "performance_v3": {
+        "mean_output_tokens_per_second": 350,
+        "mean_time_to_first_token_seconds": 0.3,
+        "mean_time_to_first_answer_token_seconds": 1.9
       }
     },
     {
@@ -101,10 +111,15 @@
         "price_1m_cache_write_tokens": 0.31
       },
       "performance": {
-        "median_output_tokens_per_second": 205,
-        "median_time_to_first_token_seconds": 0.7,
-        "median_time_to_first_answer_token_seconds": 3.0,
-        "median_end_to_end_response_time_seconds": 5.0
+        "median_output_tokens_per_second": null,
+        "median_time_to_first_token_seconds": null,
+        "median_time_to_first_answer_token_seconds": null,
+        "median_end_to_end_response_time_seconds": null
+      },
+      "performance_v3": {
+        "mean_output_tokens_per_second": 205,
+        "mean_time_to_first_token_seconds": 0.7,
+        "mean_time_to_first_answer_token_seconds": 3.0
       }
     }
   ]

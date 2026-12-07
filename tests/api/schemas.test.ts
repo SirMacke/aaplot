@@ -46,14 +46,15 @@ describe("freeModelsResponseSchema", () => {
         price_1m_output_tokens: 3,
         price_1m_blended_3_to_1: 2.5,
       },
-      performance: {
-        median_output_tokens_per_second: 120,
+      performance_v3: {
+        mean_output_tokens_per_second: 120,
       },
     });
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data.evaluations.artificial_analysis_coding_index).toBeNull();
-    expect(parsed.data.performance.median_time_to_first_token_seconds).toBeNull();
+    expect(parsed.data.performance_v3.mean_output_tokens_per_second).toBe(120);
+    expect(parsed.data.performance_v3.mean_time_to_first_token_seconds).toBeNull();
     expect(parsed.data.release_date).toBeNull();
   });
 
@@ -67,12 +68,48 @@ describe("freeModelsResponseSchema", () => {
       artificial_analysis_intelligence_index_cost: null,
       pricing: null,
       performance: null,
+      performance_v3: null,
     });
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data.artificial_analysis_intelligence_index_cost.total_cost).toBeNull();
     expect(parsed.data.evaluations.artificial_analysis_intelligence_index).toBeNull();
     expect(parsed.data.pricing.price_1m_output_tokens).toBeNull();
+    expect(parsed.data.performance_v3).toEqual({
+      mean_output_tokens_per_second: null,
+      mean_time_to_first_token_seconds: null,
+      mean_time_to_first_answer_token_seconds: null,
+    });
+  });
+
+  it("reads speed and latency from performance_v3, not the retired performance object", () => {
+    const body = fixture("free-models-page1.json") as { data: Array<{ slug: string }> };
+    const measured = freeModelSchema.parse(body.data.find((entry) => entry.slug === "kestrel-1"));
+    expect(measured.performance_v3).toEqual({
+      mean_output_tokens_per_second: 240,
+      mean_time_to_first_token_seconds: 0.5,
+      mean_time_to_first_answer_token_seconds: 2.4,
+    });
+
+    const unmeasured = freeModelSchema.parse(
+      body.data.find((entry) => entry.slug === "nimbus-mini-3"),
+    );
+    expect(unmeasured.performance_v3.mean_output_tokens_per_second).toBeNull();
+  });
+
+  it("ignores values that only exist in the retired performance object", () => {
+    const parsed = freeModelSchema.parse({
+      id: "m3",
+      name: "Legacy",
+      slug: "legacy",
+      model_creator: { id: "c1", name: "Creator" },
+      performance: {
+        median_output_tokens_per_second: 199,
+        median_time_to_first_token_seconds: 15.84,
+      },
+    });
+    expect(parsed.performance_v3.mean_output_tokens_per_second).toBeNull();
+    expect(parsed.performance_v3.mean_time_to_first_token_seconds).toBeNull();
   });
 
   it("coerces string intelligence index versions", () => {

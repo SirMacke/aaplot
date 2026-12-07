@@ -78,11 +78,10 @@ export function demoModels(): FreeModel[] {
       price_1m_cache_hit_tokens: round(seed.inputPrice * 0.25),
       price_1m_cache_write_tokens: round(seed.inputPrice * 1.25),
     },
-    performance: {
-      median_output_tokens_per_second: seed.speed,
-      median_time_to_first_token_seconds: 0.5,
-      median_time_to_first_answer_token_seconds: 2.4,
-      median_end_to_end_response_time_seconds: 4.2,
+    performance_v3: {
+      mean_output_tokens_per_second: seed.speed,
+      mean_time_to_first_token_seconds: 0.5,
+      mean_time_to_first_answer_token_seconds: 2.4,
     },
   }));
 }

@@ -116,7 +116,7 @@ function coding(model: FreeModel): number | null {
 }
 
 function speed(model: FreeModel): number | null {
-  return model.performance.median_output_tokens_per_second;
+  return model.performance_v3.mean_output_tokens_per_second;
 }
 
 function releaseTimestamp(model: FreeModel): number | null {

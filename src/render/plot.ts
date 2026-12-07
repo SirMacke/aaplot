@@ -797,7 +797,7 @@ const Y_FIELD_SPECS: Record<YField, YFieldSpec> = {
     label: "speed (tok/s)",
     high: "fast",
     low: "slow",
-    value: (model) => model.performance.median_output_tokens_per_second,
+    value: (model) => model.performance_v3.mean_output_tokens_per_second,
   },
 };
 

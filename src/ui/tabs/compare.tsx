@@ -17,7 +17,7 @@ export interface CompareTabProps {
   width: number;
 }
 
-const COMPARE_GROUP_BREAKS = new Set(["creator", "e2e", "output_price"]);
+const COMPARE_GROUP_BREAKS = new Set(["creator", "ttft", "output_price"]);
 
 export function CompareTab(props: CompareTabProps) {
   const { plotPins, compareOffset } = useAppState();

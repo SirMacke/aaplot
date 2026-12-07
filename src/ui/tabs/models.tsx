@@ -71,9 +71,8 @@ function DetailCard(props: { model: FreeModel }) {
           : ""}
       </Text>
       <Text>
-        speed {formatNumber(model.performance.median_output_tokens_per_second, 0)} tok/s · ttft{" "}
-        {formatNumber(model.performance.median_time_to_first_token_seconds, 2)}s · e2e{" "}
-        {formatNumber(model.performance.median_end_to_end_response_time_seconds, 2)}s
+        speed {formatNumber(model.performance_v3.mean_output_tokens_per_second, 0)} tok/s · ttft{" "}
+        {formatNumber(model.performance_v3.mean_time_to_first_token_seconds, 2)}s
       </Text>
       <Text> </Text>
       <Text>{horizontalBar("intel", model.evaluations.artificial_analysis_intelligence_index)}</Text>
@@ -82,7 +81,7 @@ function DetailCard(props: { model: FreeModel }) {
       <Text>
         {horizontalBar(
           "speed",
-          model.performance.median_output_tokens_per_second,
+          model.performance_v3.mean_output_tokens_per_second,
           { max: 500, digits: 0 },
         )}
       </Text>
@@ -234,7 +233,7 @@ export function ModelsTab(props: ModelsTabProps) {
                 : null,
             );
             const cost = formatCurrency(model.artificial_analysis_intelligence_index_cost.total_cost);
-            const speed = formatNumber(model.performance.median_output_tokens_per_second, 0);
+            const speed = formatNumber(model.performance_v3.mean_output_tokens_per_second, 0);
             const release = formatRelease(model.release_date);
             const line =
               `${marker}${pin}` +
