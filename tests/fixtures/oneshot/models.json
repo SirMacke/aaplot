@@ -27,9 +27,8 @@
       "price_1m_output_tokens": 0.07,
       "price_1m_cache_hit_tokens": 0.01,
       "price_1m_cache_write_tokens": 0.05,
-      "median_output_tokens_per_second": 460,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 460,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "kestrel-flash",
@@ -45,9 +44,8 @@
       "price_1m_output_tokens": 0.08,
       "price_1m_cache_hit_tokens": 0.01,
       "price_1m_cache_write_tokens": 0.06,
-      "median_output_tokens_per_second": 420,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 420,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "bramble-3b",
@@ -63,9 +61,8 @@
       "price_1m_output_tokens": 0.15,
       "price_1m_cache_hit_tokens": 0.03,
       "price_1m_cache_write_tokens": 0.13,
-      "median_output_tokens_per_second": 350,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 350,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-nano",
@@ -81,9 +78,8 @@
       "price_1m_output_tokens": 0.12,
       "price_1m_cache_hit_tokens": 0.02,
       "price_1m_cache_write_tokens": 0.08,
-      "median_output_tokens_per_second": 380,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 380,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "lumen-sprint",
@@ -99,9 +95,8 @@
       "price_1m_output_tokens": 0.18,
       "price_1m_cache_hit_tokens": 0.02,
       "price_1m_cache_write_tokens": 0.11,
-      "median_output_tokens_per_second": 330,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 330,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "quarry-mini",
@@ -117,9 +112,8 @@
       "price_1m_output_tokens": 0.2,
       "price_1m_cache_hit_tokens": 0.03,
       "price_1m_cache_write_tokens": 0.13,
-      "median_output_tokens_per_second": 300,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 300,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "bramble-basic",
@@ -135,9 +129,8 @@
       "price_1m_output_tokens": 0.25,
       "price_1m_cache_hit_tokens": 0.03,
       "price_1m_cache_write_tokens": 0.15,
-      "median_output_tokens_per_second": 275,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 275,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "quarry-8b",
@@ -153,9 +146,8 @@
       "price_1m_output_tokens": 0.35,
       "price_1m_cache_hit_tokens": 0.05,
       "price_1m_cache_write_tokens": 0.22,
-      "median_output_tokens_per_second": 285,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 285,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "kestrel-1",
@@ -171,9 +163,8 @@
       "price_1m_output_tokens": 0.6,
       "price_1m_cache_hit_tokens": 0.08,
       "price_1m_cache_write_tokens": 0.38,
-      "median_output_tokens_per_second": 240,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 240,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "lumen-lite",
@@ -189,9 +180,8 @@
       "price_1m_output_tokens": 0.5,
       "price_1m_cache_hit_tokens": 0.06,
       "price_1m_cache_write_tokens": 0.31,
-      "median_output_tokens_per_second": 205,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 205,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-mini-3",
@@ -207,9 +197,8 @@
       "price_1m_output_tokens": 0.9,
       "price_1m_cache_hit_tokens": 0.05,
       "price_1m_cache_write_tokens": 0.25,
-      "median_output_tokens_per_second": 310,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 310,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "halcyon-drift",
@@ -225,9 +214,8 @@
       "price_1m_output_tokens": 0.95,
       "price_1m_cache_hit_tokens": 0.11,
       "price_1m_cache_write_tokens": 0.56,
-      "median_output_tokens_per_second": 295,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 295,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "halcyon-t",
@@ -243,9 +231,8 @@
       "price_1m_output_tokens": 1.2,
       "price_1m_cache_hit_tokens": 0.15,
       "price_1m_cache_write_tokens": 0.75,
-      "median_output_tokens_per_second": 260,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 260,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "quarry-pulse",
@@ -261,9 +248,8 @@
       "price_1m_output_tokens": 1.6,
       "price_1m_cache_hit_tokens": 0.18,
       "price_1m_cache_write_tokens": 0.88,
-      "median_output_tokens_per_second": 250,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 250,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "kestrel-1-mid",
@@ -279,9 +265,8 @@
       "price_1m_output_tokens": 2.4,
       "price_1m_cache_hit_tokens": 0.25,
       "price_1m_cache_write_tokens": 1.25,
-      "median_output_tokens_per_second": 230,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 230,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "bramble-path",
@@ -297,9 +282,8 @@
       "price_1m_output_tokens": 2.9,
       "price_1m_cache_hit_tokens": 0.3,
       "price_1m_cache_write_tokens": 1.5,
-      "median_output_tokens_per_second": 220,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 220,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-flow",
@@ -315,9 +299,8 @@
       "price_1m_output_tokens": 3.8,
       "price_1m_cache_hit_tokens": 0.35,
       "price_1m_cache_write_tokens": 1.75,
-      "median_output_tokens_per_second": 210,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 210,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "halcyon-studio",
@@ -333,9 +316,8 @@
       "price_1m_output_tokens": 4.5,
       "price_1m_cache_hit_tokens": 0.45,
       "price_1m_cache_write_tokens": 2.25,
-      "median_output_tokens_per_second": 195,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 195,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "lumen-axis",
@@ -351,9 +333,8 @@
       "price_1m_output_tokens": 5.5,
       "price_1m_cache_hit_tokens": 0.5,
       "price_1m_cache_write_tokens": 2.5,
-      "median_output_tokens_per_second": 185,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 185,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "quarry-blend",
@@ -369,9 +350,8 @@
       "price_1m_output_tokens": 6,
       "price_1m_cache_hit_tokens": 0.55,
       "price_1m_cache_write_tokens": 2.75,
-      "median_output_tokens_per_second": 175,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 175,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "kestrel-orbit",
@@ -387,9 +367,8 @@
       "price_1m_output_tokens": 7.5,
       "price_1m_cache_hit_tokens": 0.7,
       "price_1m_cache_write_tokens": 3.5,
-      "median_output_tokens_per_second": 170,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 170,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-quant",
@@ -405,9 +384,8 @@
       "price_1m_output_tokens": 11,
       "price_1m_cache_hit_tokens": 1.05,
       "price_1m_cache_write_tokens": 5.25,
-      "median_output_tokens_per_second": 155,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 155,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "bramble-72b",
@@ -423,9 +401,8 @@
       "price_1m_output_tokens": 8.5,
       "price_1m_cache_hit_tokens": 0.75,
       "price_1m_cache_write_tokens": 3.75,
-      "median_output_tokens_per_second": 190,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 190,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "halcyon-pro",
@@ -441,9 +418,8 @@
       "price_1m_output_tokens": 12.5,
       "price_1m_cache_hit_tokens": 1,
       "price_1m_cache_write_tokens": 5,
-      "median_output_tokens_per_second": 165,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 165,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "kestrel-1-max",
@@ -459,9 +435,8 @@
       "price_1m_output_tokens": 15,
       "price_1m_cache_hit_tokens": 1.25,
       "price_1m_cache_write_tokens": 6.25,
-      "median_output_tokens_per_second": 180,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 180,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "bramble-xl",
@@ -477,9 +452,8 @@
       "price_1m_output_tokens": 9.5,
       "price_1m_cache_hit_tokens": 0.88,
       "price_1m_cache_write_tokens": 4.38,
-      "median_output_tokens_per_second": 160,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 160,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-omni",
@@ -495,9 +469,8 @@
       "price_1m_output_tokens": 25,
       "price_1m_cache_hit_tokens": 2,
       "price_1m_cache_write_tokens": 10,
-      "median_output_tokens_per_second": 150,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 150,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-echo",
@@ -513,9 +486,8 @@
       "price_1m_output_tokens": 18,
       "price_1m_cache_hit_tokens": 1.75,
       "price_1m_cache_write_tokens": 8.75,
-      "median_output_tokens_per_second": 125,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 125,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "quarry-frontier",
@@ -531,9 +503,8 @@
       "price_1m_output_tokens": 40,
       "price_1m_cache_hit_tokens": 3.75,
       "price_1m_cache_write_tokens": 18.75,
-      "median_output_tokens_per_second": 120,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 120,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "halcyon-max",
@@ -549,9 +520,8 @@
       "price_1m_output_tokens": 28,
       "price_1m_cache_hit_tokens": 2.75,
       "price_1m_cache_write_tokens": 13.75,
-      "median_output_tokens_per_second": 130,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 130,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "kestrel-legacy-xl",
@@ -567,9 +537,8 @@
       "price_1m_output_tokens": 22,
       "price_1m_cache_hit_tokens": 2.25,
       "price_1m_cache_write_tokens": 11.25,
-      "median_output_tokens_per_second": 110,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 110,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "lumen-forge-x2",
@@ -585,9 +554,8 @@
       "price_1m_output_tokens": 60,
       "price_1m_cache_hit_tokens": 5,
       "price_1m_cache_write_tokens": 25,
-      "median_output_tokens_per_second": 95,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 95,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "quarry-titan",
@@ -603,9 +571,8 @@
       "price_1m_output_tokens": 35,
       "price_1m_cache_hit_tokens": 3.5,
       "price_1m_cache_write_tokens": 17.5,
-      "median_output_tokens_per_second": 105,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 105,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "lumen-titan-2",
@@ -621,9 +588,8 @@
       "price_1m_output_tokens": 50,
       "price_1m_cache_hit_tokens": 4.5,
       "price_1m_cache_write_tokens": 22.5,
-      "median_output_tokens_per_second": 90,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 90,
+      "mean_time_to_first_token_seconds": 0.5
     }
   ]
 }

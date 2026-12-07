@@ -82,24 +82,24 @@ export const freePricingSchema = z
   }));
 export type FreePricing = z.infer<typeof freePricingSchema>;
 
-export const freePerformanceSchema = z
+// `performance_v3` replaces `performance`, whose fields are all null from
+// 2026-12-10. Values are 5-day means across workloads; the free tier has no
+// end-to-end response time.
+export const freePerformanceV3Schema = z
   .object({
-    median_output_tokens_per_second: nullishNumber.optional(),
-    median_time_to_first_token_seconds: nullishNumber.optional(),
-    median_time_to_first_answer_token_seconds: nullishNumber.optional(),
-    median_end_to_end_response_time_seconds: nullishNumber.optional(),
+    mean_output_tokens_per_second: nullishNumber.optional(),
+    mean_time_to_first_token_seconds: nullishNumber.optional(),
+    mean_time_to_first_answer_token_seconds: nullishNumber.optional(),
   })
   .passthrough()
   .transform((performance) => ({
     ...performance,
-    median_output_tokens_per_second: performance.median_output_tokens_per_second ?? null,
-    median_time_to_first_token_seconds: performance.median_time_to_first_token_seconds ?? null,
-    median_time_to_first_answer_token_seconds:
-      performance.median_time_to_first_answer_token_seconds ?? null,
-    median_end_to_end_response_time_seconds:
-      performance.median_end_to_end_response_time_seconds ?? null,
+    mean_output_tokens_per_second: performance.mean_output_tokens_per_second ?? null,
+    mean_time_to_first_token_seconds: performance.mean_time_to_first_token_seconds ?? null,
+    mean_time_to_first_answer_token_seconds:
+      performance.mean_time_to_first_answer_token_seconds ?? null,
   }));
-export type FreePerformance = z.infer<typeof freePerformanceSchema>;
+export type FreePerformanceV3 = z.infer<typeof freePerformanceV3Schema>;
 
 const emptyIndexCost = (): IndexCost => ({ total_cost: null, cost_per_task: undefined });
 
@@ -116,11 +116,10 @@ const emptyPricing = (): z.infer<typeof freePricingSchema> => ({
   price_1m_cache_write_tokens: null,
 });
 
-const emptyPerformance = (): z.infer<typeof freePerformanceSchema> => ({
-  median_output_tokens_per_second: null,
-  median_time_to_first_token_seconds: null,
-  median_time_to_first_answer_token_seconds: null,
-  median_end_to_end_response_time_seconds: null,
+const emptyPerformanceV3 = (): FreePerformanceV3 => ({
+  mean_output_tokens_per_second: null,
+  mean_time_to_first_token_seconds: null,
+  mean_time_to_first_answer_token_seconds: null,
 });
 
 export const freeModelSchema = z
@@ -135,7 +134,9 @@ export const freeModelSchema = z
       .nullish()
       .transform((value) => value ?? emptyIndexCost()),
     pricing: freePricingSchema.nullish().transform((value) => value ?? emptyPricing()),
-    performance: freePerformanceSchema.nullish().transform((value) => value ?? emptyPerformance()),
+    performance_v3: freePerformanceV3Schema
+      .nullish()
+      .transform((value) => value ?? emptyPerformanceV3()),
   })
   .passthrough();
 export type FreeModel = z.infer<typeof freeModelSchema>;

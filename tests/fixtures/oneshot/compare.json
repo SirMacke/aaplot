@@ -24,9 +24,8 @@
       "price_1m_output_tokens": 0.6,
       "price_1m_cache_hit_tokens": 0.08,
       "price_1m_cache_write_tokens": 0.38,
-      "median_output_tokens_per_second": 240,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 240,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "nimbus-omni",
@@ -42,9 +41,8 @@
       "price_1m_output_tokens": 25,
       "price_1m_cache_hit_tokens": 2,
       "price_1m_cache_write_tokens": 10,
-      "median_output_tokens_per_second": 150,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 150,
+      "mean_time_to_first_token_seconds": 0.5
     },
     {
       "slug": "halcyon-pro",
@@ -60,9 +58,8 @@
       "price_1m_output_tokens": 12.5,
       "price_1m_cache_hit_tokens": 1,
       "price_1m_cache_write_tokens": 5,
-      "median_output_tokens_per_second": 165,
-      "median_time_to_first_token_seconds": 0.5,
-      "median_end_to_end_response_time_seconds": 4.2
+      "mean_output_tokens_per_second": 165,
+      "mean_time_to_first_token_seconds": 0.5
     }
   ],
   "metrics": [
@@ -126,17 +123,6 @@
         "kestrel-1": 0.5,
         "nimbus-omni": 0.5,
         "halcyon-pro": 0.5
-      },
-      "winners": []
-    },
-    {
-      "id": "e2e",
-      "label": "E2E",
-      "better": "lower",
-      "values": {
-        "kestrel-1": 4.2,
-        "nimbus-omni": 4.2,
-        "halcyon-pro": 4.2
       },
       "winners": []
     },

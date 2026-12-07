@@ -51,9 +51,8 @@ export interface ModelRecord {
   price_1m_output_tokens: number | null;
   price_1m_cache_hit_tokens: number | null;
   price_1m_cache_write_tokens: number | null;
-  median_output_tokens_per_second: number | null;
-  median_time_to_first_token_seconds: number | null;
-  median_end_to_end_response_time_seconds: number | null;
+  mean_output_tokens_per_second: number | null;
+  mean_time_to_first_token_seconds: number | null;
 }
 
 export interface ModelsOutputOptions {
@@ -101,10 +100,8 @@ export function modelRecord(model: FreeModel): ModelRecord {
     price_1m_output_tokens: model.pricing.price_1m_output_tokens,
     price_1m_cache_hit_tokens: model.pricing.price_1m_cache_hit_tokens,
     price_1m_cache_write_tokens: model.pricing.price_1m_cache_write_tokens,
-    median_output_tokens_per_second: model.performance.median_output_tokens_per_second,
-    median_time_to_first_token_seconds: model.performance.median_time_to_first_token_seconds,
-    median_end_to_end_response_time_seconds:
-      model.performance.median_end_to_end_response_time_seconds,
+    mean_output_tokens_per_second: model.performance_v3.mean_output_tokens_per_second,
+    mean_time_to_first_token_seconds: model.performance_v3.mean_time_to_first_token_seconds,
   };
 }
 
@@ -194,7 +191,7 @@ const MODEL_TEXT_COLUMNS: readonly TextColumn[] = [
   {
     header: "tok/s",
     align: "right",
-    cell: (model) => formatNumber(model.performance.median_output_tokens_per_second, 0),
+    cell: (model) => formatNumber(model.performance_v3.mean_output_tokens_per_second, 0),
   },
   { header: "release", align: "left", cell: (model) => formatRelease(model.release_date) },
 ];

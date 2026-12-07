@@ -35,10 +35,15 @@
         "price_1m_cache_write_tokens": 0.38
       },
       "performance": {
-        "median_output_tokens_per_second": 240,
-        "median_time_to_first_token_seconds": 0.5,
-        "median_time_to_first_answer_token_seconds": 2.4,
-        "median_end_to_end_response_time_seconds": 4.2
+        "median_output_tokens_per_second": null,
+        "median_time_to_first_token_seconds": null,
+        "median_time_to_first_answer_token_seconds": null,
+        "median_end_to_end_response_time_seconds": null
+      },
+      "performance_v3": {
+        "mean_output_tokens_per_second": 240,
+        "mean_time_to_first_token_seconds": 0.5,
+        "mean_time_to_first_answer_token_seconds": 2.4
       }
     },
     {
@@ -66,11 +71,12 @@
         "price_1m_output_tokens": 0.9
       },
       "performance": {
-        "median_output_tokens_per_second": 310,
-        "median_time_to_first_token_seconds": 0.4,
-        "median_time_to_first_answer_token_seconds": 2.1,
-        "median_end_to_end_response_time_seconds": 3.8
-      }
+        "median_output_tokens_per_second": null,
+        "median_time_to_first_token_seconds": null,
+        "median_time_to_first_answer_token_seconds": null,
+        "median_end_to_end_response_time_seconds": null
+      },
+      "performance_v3": null
     },
     {
       "id": "demo-model-3",
@@ -97,10 +103,15 @@
         "price_1m_output_tokens": 0.35
       },
       "performance": {
-        "median_output_tokens_per_second": 285,
-        "median_time_to_first_token_seconds": 0.6,
-        "median_time_to_first_answer_token_seconds": 2.7,
-        "median_end_to_end_response_time_seconds": 4.6
+        "median_output_tokens_per_second": null,
+        "median_time_to_first_token_seconds": null,
+        "median_time_to_first_answer_token_seconds": null,
+        "median_end_to_end_response_time_seconds": null
+      },
+      "performance_v3": {
+        "mean_output_tokens_per_second": 285,
+        "mean_time_to_first_token_seconds": 0.6,
+        "mean_time_to_first_answer_token_seconds": 2.7
       }
     }
   ]
