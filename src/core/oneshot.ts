@@ -19,7 +19,6 @@ import {
 } from "./compare-table.js";
 import {
   VALUE_DEFINITION,
-  formatCurrency,
   formatNumber,
   formatPrice,
   formatRelease,
@@ -211,7 +210,7 @@ const MODEL_TEXT_COLUMNS: readonly TextColumn[] = [
     align: "right",
     cell: (model, row) => formatValue(modelValue(model, row.floor)),
   },
-  { header: "$/task", align: "right", cell: (model) => formatCurrency(costPerTask(model)) },
+  { header: "$/task", align: "right", cell: (model) => formatPrice(costPerTask(model)) },
   {
     header: "out$/1M",
     align: "right",

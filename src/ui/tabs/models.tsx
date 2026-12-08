@@ -17,7 +17,6 @@ import {
   activeFilterLabels,
   columnGap,
   formatColumnHeader,
-  formatCurrency,
   formatNumber,
   formatPrice,
   formatRelease,
@@ -74,8 +73,8 @@ function DetailCard(props: { model: FreeModel; valueFloor: number | null }) {
           .join(" · ")}
       </Text>
       <Text>
-        value {value} · cost/task {formatCurrency(costPerTask(model))} · index run{" "}
-        {formatCurrency(indexRunCost(model))}
+        value {value} · cost/task {formatPrice(costPerTask(model))} · index run{" "}
+        {formatPrice(indexRunCost(model))}
       </Text>
       <Text>
         input {formatPrice(model.pricing.price_1m_input_tokens)} · output{" "}
@@ -239,7 +238,7 @@ export function ModelsTab(props: ModelsTabProps) {
             const intel = formatNumber(intelligenceIndex(model));
             const eng = formatNumber(engineeringIndex(model));
             const value = formatValue(modelValue(model, floor));
-            const cost = formatCurrency(costPerTask(model));
+            const cost = formatPrice(costPerTask(model));
             const speed = formatNumber(model.performance_v3.mean_output_tokens_per_second, 0);
             const release = formatRelease(model.release_date);
             const line =

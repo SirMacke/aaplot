@@ -134,10 +134,12 @@ describe("aaplot models", () => {
         ) as { models: Array<{ cost_per_task: number }> }
       ).models.map((model) => model.cost_per_task);
     const capped = costs({ ...initialFilters, maxCost: 0.1 });
-    expect(capped).toEqual([0.062, 0.072, 0.092]);
-    // Median demo cost per task is $1.45: 17 of the 34 models with a cost sit at or below it.
+    // The free model costs $0 per task, so it passes every cost filter.
+    expect(capped).toEqual([0, 0.062, 0.072, 0.092]);
+    // Median demo cost per task is $1.45 over the 34 priced models: 17 of them
+    // sit at or below it, and so does the free one.
     const cheap = costs({ ...initialFilters, cheap: true });
-    expect(cheap).toHaveLength(17);
+    expect(cheap).toHaveLength(18);
     expect(Math.max(...cheap)).toBe(1.3);
   });
 
@@ -155,16 +157,16 @@ describe("aaplot models", () => {
     }
   });
 
-  it("prints a free model's output price as free and its missing cost as a dash", () => {
+  it("prints a free model's output price and cost per task as free, and no value", () => {
     const text = formatModelsText(demoModels(), META, {
       ...MODELS_OPTIONS,
       filters: { ...initialFilters, creator: "bramble" },
     });
     const row = text.split("\n").find((line) => line.includes("bramble-open")) ?? "";
     // intel, eng, value, $/task, out$/1M, tok/s
-    expect(row).toMatch(/bramble-open +Bramble +24\.8 +17\.5 +— +— +free +140 /);
+    expect(row).toMatch(/bramble-open +Bramble +24\.8 +17\.5 +— +free +free +140 /);
     expect(text).not.toMatch(/\$0 /);
-    // JSON keeps the numbers: the price is 0, the placeholder cost is null.
+    // JSON keeps the numbers: price and cost are 0. Intelligence ÷ $0 has no value.
     const parsed = JSON.parse(
       formatModelsJson(demoModels(), META, {
         ...MODELS_OPTIONS,
@@ -174,8 +176,9 @@ describe("aaplot models", () => {
     expect(parsed.models.find((model) => model.slug === "bramble-open")).toMatchObject({
       price_1m_input_tokens: 0,
       price_1m_output_tokens: 0,
-      cost_per_task: null,
-      index_run_cost: null,
+      cost_per_task: 0,
+      index_run_cost: 0,
+      value: null,
     });
   });
 

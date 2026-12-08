@@ -197,10 +197,11 @@ describe("modelsToPoints", () => {
     const info = modelsToPoints(models, { top: 25, sortBy: "intelligence" });
     expect(info.total).toBe(35);
     expect(info.plotted).toBe(25);
-    // The free demo model has no cost per task, so it cannot be placed.
+    // The free demo model costs $0 per task, which has no place on a log axis.
     expect(info.omitted).toBe(1);
 
-    // No cost per task, and the API's $0.00 placeholder, both stay off the plot.
+    // No cost per task, and a $0.00 cost on a model that charges for tokens,
+    // both stay off the plot.
     const broken = [
       ...models,
       withTaskCost(models[0] as FreeModel, null),

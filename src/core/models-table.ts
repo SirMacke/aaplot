@@ -142,8 +142,15 @@ export function sortKey(
   }
 }
 
+/**
+ * `--cheap` keeps models at or below the median cost per task. The median is
+ * taken over the costs above $0, the ones the plot's log axis can show, so it
+ * is the plot's median line; free models are below it.
+ */
 function cheapThreshold(models: FreeModel[]): number | null {
-  const costs = models.map(costPerTask).filter((value): value is number => value !== null);
+  const costs = models
+    .map(costPerTask)
+    .filter((value): value is number => value !== null && value > 0);
   return median(costs);
 }
 
@@ -231,9 +238,9 @@ export function formatCurrency(value: number | null): string {
 }
 
 /**
- * A token price. Exactly $0 is a real price, the model is free to call, and
- * prints as "free". An index cost is different: there the API's $0.00 stands
- * for "not measured", `costPerTask` returns null for it, and it prints as "—".
+ * A token price, or an Intelligence Index cost. Exactly $0 is a real amount:
+ * the model is free to call, so its tokens and its tasks cost nothing. It
+ * prints as "free"; a missing amount prints as "—".
  */
 export function formatPrice(value: number | null): string {
   return value === 0 ? "free" : formatCurrency(value);

@@ -60,7 +60,7 @@ describe("buildCompareRows", () => {
     expect(byId.ttft?.cells.every((cell) => !cell.winner)).toBe(true);
   });
 
-  it("shows a free model's $0 prices as free, and its unmeasured cost as a dash", () => {
+  it("shows a free model's $0 prices and $0 cost per task as free, and gives it no value", () => {
     const rows = buildCompareRows(bySlug("kestrel-1", "bramble-open"), FLOOR);
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
 
@@ -69,9 +69,16 @@ describe("buildCompareRows", () => {
     expect(byId.input_price?.cells.map((cell) => cell.winner)).toEqual([false, true]);
     expect(byId.output_price?.cells.map((cell) => cell.text)).toEqual(["$0.6", "free"]);
     expect(byId.output_price?.cells.map((cell) => cell.winner)).toEqual([false, true]);
-    // $0.00 per task is the API's placeholder, not a price: no value, no winner.
-    expect(byId.task_cost?.cells.map((cell) => cell.text)).toEqual(["$0.28", "—"]);
-    expect(byId.task_cost?.cells.map((cell) => cell.winner)).toEqual([false, false]);
+    // A free model's tasks cost $0: the cheapest in the row.
+    expect(byId.task_cost?.cells.map((cell) => cell.text)).toEqual(["$0.28", "free"]);
+    expect(byId.task_cost?.cells.map((cell) => cell.winner)).toEqual([false, true]);
+    // Intelligence ÷ $0 is not a number: no value, whatever the floor.
+    expect(byId.value?.cells.map((cell) => cell.text)).toEqual(["219", "—"]);
+    const lowFloor = buildCompareRows(bySlug("kestrel-1", "bramble-open"), 0);
+    expect(lowFloor.find((row) => row.id === "value")?.cells.map((cell) => cell.text)).toEqual([
+      "219",
+      "—",
+    ]);
 
     const table = formatCompareTable(bySlug("kestrel-1", "bramble-open"), 60, FLOOR);
     expect(table).toMatch(/In \$\/1M +│ +\$0\.3 +free★/);

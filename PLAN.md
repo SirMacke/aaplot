@@ -44,7 +44,7 @@ Verified against the API docs, Aug 2026; Intelligence Index v5 rows verified aga
 | Free fields | Name, slug, creator, release date, Intelligence Index, six Capability Indexes (Engineering, Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Economics), mean speed/latency (`performance_v3`; the old `performance` medians are null from 2026-12-10 and end-to-end time is not on the free tier), input/output/cache pricing, index cost: per task (`cost_per_task.total_cost`) and for the whole run (`total_cost`) | Enough for the flagship quadrant chart |
 | Retired fields | `artificial_analysis_coding_index` and `artificial_analysis_agentic_index` are still sent, always null: Artificial Analysis no longer publishes them | No Code/Agentic column, row, plot axis or JSON key. Engineering is the closest successor to Coding |
 | Capability Indexes | Versioned separately from the Intelligence Index; null when any input evaluation is missing (Healthcare is the sparsest) | Schema fields are nullish; shown as `—` |
-| Cost per task | The website's leaderboard shows cost per Intelligence Index task (about $0.005–$27), not the run total (median about $1k, up to about $22k). A few unmeasured models report exactly $0.00 | Cost per task is the cost everywhere: column, sort, filters, plot X, value. $0.00 counts as missing |
+| Cost per task | The website's leaderboard shows cost per Intelligence Index task (about $0.005–$27), not the run total (median about $1k, up to about $22k). Free models (both token prices $0) report exactly $0.00, a real cost | Cost per task is the cost everywhere: column, sort, filters, plot X, value. A free model's $0.00 is shown as `free`, sorts first and passes the cost filters; it gets no value (÷ $0) and is not on the log-scale plot. $0.00 on a model that charges for tokens counts as missing |
 | Not free | Per-benchmark scores, blended pricing, percentiles, context window, params, modalities (Pro, 500 req/day) | `--pro` mode in v1.1 unlocks richer views when a Pro key exists |
 | Free media endpoints | TTS, image, video, music arenas — ELO + CI rankings | Media tab is free scope |
 | Rate limit | 100 req/day, fixed 24h window, shared org-wide. Headers: `X-RateLimit-Limit/Remaining/Reset`, `X-AA-Tier` | 24h cache is mandatory; quota shown in footer |
@@ -58,7 +58,7 @@ Verified against the API docs, Aug 2026; Intelligence Index v5 rows verified aga
 
 No blended pricing on free, but `artificial_analysis_intelligence_index_cost.cost_per_task.total_cost` (dollar cost of one Intelligence Index task) is exposed. Value = `intelligence_index / cost per task` — a metric the website doesn't show and the competitor doesn't compute. Default sort of `aaplot models`.
 
-Only the upper half by intelligence gets a value: models at or above the median Intelligence Index of all models with a cost, computed over the whole dataset before any filter. Without that floor an intelligence-10 model at $0.005 per task tops the ranking and the ten smartest models land around rank 60–146. Models below the floor show `—` and sort last.
+Only the upper half by intelligence gets a value: models at or above the median Intelligence Index of all models with a cost above $0, computed over the whole dataset before any filter. Without that floor an intelligence-10 model at $0.005 per task tops the ranking and the ten smartest models land around rank 60–146. Models below the floor show `—` and sort last.
 
 ## Scope: the website in terminal
 

@@ -149,8 +149,8 @@ describe("App shell", () => {
     const frame = lastFrame(stdout);
     expect(frame).toContain("Bramble Open");
     expect(frame).toContain("input free · output free");
-    // The $0.00 index cost is a placeholder, not a price.
-    expect(frame).toContain("cost/task — · index run —");
+    // A free model's Intelligence Index run cost $0, which reads as "free" too.
+    expect(frame).toContain("value — · cost/task free · index run free");
     expect(frame).not.toContain("$0 ");
   });
 

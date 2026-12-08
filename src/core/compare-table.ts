@@ -7,7 +7,6 @@ import {
   modelValue,
 } from "./metrics.js";
 import {
-  formatCurrency,
   formatNumber,
   formatPrice,
   formatRelease,
@@ -108,7 +107,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     better: "lower",
     align: "right",
     value: costPerTask,
-    display: (model) => formatCurrency(costPerTask(model)),
+    display: (model) => formatPrice(costPerTask(model)),
   },
   {
     id: "input_price",
