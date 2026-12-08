@@ -1,5 +1,5 @@
-          │kestrel-1       nimbus-omni     halcyon-pro
-Creator   │Kestrel Labs    Nimbus AI       Halcyon
+          │      kestrel-1     nimbus-omni     halcyon-pro
+Creator   │   Kestrel Labs       Nimbus AI         Halcyon
 Intel     │           61.2            74.2★           70.6
 Eng       │           52.4              69★           68.8
 Finance   │           57.7            71.7★           69.1

@@ -302,6 +302,28 @@ describe("App shell", () => {
     expect(frame).not.toContain("Idx$");
   });
 
+  it("right-aligns the Compare headers over their values", async () => {
+    const { stdout } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "Models");
+    await vi.waitFor(() => {
+      setState({ plotPins: ["kestrel-1", "lumen-forge-x2"], tab: "compare" });
+      expect(lastFrame(stdout)).toContain("kestrel-1");
+    });
+    const lines = stripAnsi(lastFrame(stdout)).split("\n");
+    const header = lines.find((line) => line.includes("lumen-forge-x2")) ?? "";
+    const intel = lines.find((line) => line.startsWith("Intel")) ?? "";
+    const creator = lines.find((line) => line.startsWith("Creator")) ?? "";
+    for (const [slug, score, name] of [
+      ["kestrel-1", "61.2", "Kestrel Labs"],
+      ["lumen-forge-x2", "77.9", "Lumen Forge"],
+    ] as const) {
+      const end = header.indexOf(slug) + slug.length;
+      expect(intel.slice(end - score.length, end), slug).toBe(score);
+      expect(creator.slice(end - name.length, end), slug).toBe(name);
+    }
+  });
+
   it("gives a compared model below the value floor a dash, not a zero", async () => {
     const { stdout } = mountApp({ demo: true, widthOverride: 140 });
 

@@ -55,7 +55,8 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     id: "creator",
     label: "Creator",
     better: null,
-    align: "left",
+    // Right-aligned like the header above it and the values below it.
+    align: "right",
     value: () => null,
     display: (model) => model.model_creator.name,
   },
@@ -230,7 +231,7 @@ export function formatCompareTable(
     COMPARE_RULE +
     models
       .slice(start, end)
-      .map((model) => formatCompareCell(model.slug, colWidth, false, "left"))
+      .map((model) => formatCompareCell(model.slug, colWidth, false, "right"))
       .join("");
   const rows = buildCompareRows(models, floor).map((row) => {
     const label = `${row.label.padEnd(labelWidth)}${COMPARE_RULE}`;
