@@ -38,6 +38,7 @@ aaplot --ascii         # ASCII plot markers (no braille)
 aaplot --offline       # cached data only
 aaplot --creator openai --min-quality 40 --cheap
 aaplot --help
+aaplot --version       # or -v
 ```
 
 Filters, for the TUI and for `models` / `plot`:

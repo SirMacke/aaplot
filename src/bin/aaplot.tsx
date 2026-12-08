@@ -1,9 +1,14 @@
 #!/usr/bin/env node
+import { packageVersion } from "../core/version.js";
 import { parseArgs, shouldUseAscii, USAGE } from "../ui/args.js";
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help) {
   process.stdout.write(USAGE);
+  process.exit(0);
+}
+if (args.version) {
+  process.stdout.write(`${packageVersion() ?? "unknown"}\n`);
   process.exit(0);
 }
 if (args.error !== null) {

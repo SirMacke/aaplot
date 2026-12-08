@@ -13,6 +13,7 @@ export interface CliArgs {
   maxCost: number | null;
   cheap: boolean;
   help: boolean;
+  version: boolean;
   json: boolean;
   slugs: string[];
   sort: ModelSortField | null;
@@ -42,6 +43,7 @@ Options:
   --max-cost <n>      hide models above this cost per task (USD)
   --cheap             only models at or below the median cost per task
   -h, --help          show this help
+  -v, --version       print the version
 
 One-shot options (models / plot / compare):
   --json              machine-readable JSON on stdout
@@ -93,6 +95,7 @@ export function parseArgs(argv: string[]): CliArgs {
     maxCost: null,
     cheap: false,
     help: false,
+    version: false,
     json: false,
     slugs: [],
     sort: null,
@@ -117,6 +120,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === "--cheap") args.cheap = true;
     else if (arg === "--json") args.json = true;
     else if (arg === "--help" || arg === "-h") args.help = true;
+    else if (arg === "--version" || arg === "-v") args.version = true;
     else if (arg === "--creator") {
       const value = argv[index + 1];
       if (value !== undefined && value !== "") {
@@ -203,7 +207,7 @@ export function parseArgs(argv: string[]): CliArgs {
     }
   }
   if (args.json && args.command === "tui") fail("--json needs a command: models, plot, or compare");
-  if (args.command === "compare" && args.slugs.length === 0 && !args.help) {
+  if (args.command === "compare" && args.slugs.length === 0 && !args.help && !args.version) {
     fail("compare needs at least one model slug");
   }
   return args;
