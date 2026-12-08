@@ -77,7 +77,7 @@ export function CompareTab(props: CompareTabProps) {
         </Text>
         {resolved.slice(offset, end).map((model) => (
           <Text key={model.id} bold>
-            {formatCompareCell(model.slug, colWidth, false, "left")}
+            {formatCompareCell(model.slug, colWidth, false, "right")}
           </Text>
         ))}
       </Box>

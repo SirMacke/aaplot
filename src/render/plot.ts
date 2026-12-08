@@ -60,9 +60,21 @@ export interface QuadrantPlotOptions {
    */
   ansi?: boolean;
   outstanding?: ReadonlySet<string>;
+  /**
+   * Size of the set the points were picked from, for the stats line's
+   * `n=plotted/total`. Defaults to the number of points given.
+   */
+  total?: number;
   legendOffset?: number;
   legendSort?: LegendSortField;
   legendSortAsc?: boolean;
+  /**
+   * Print a legend row for every point instead of one page of `height - 2`
+   * rows. Rows past the canvas run on in the legend's column, beside the
+   * bottom border and the tick labels and then on lines of their own. For
+   * output that cannot scroll; `legendOffset` is ignored.
+   */
+  fullLegend?: boolean;
 }
 
 interface ResolvedOptions {
@@ -80,9 +92,11 @@ interface ResolvedOptions {
   colorize: boolean;
   ansi: boolean;
   outstanding: ReadonlySet<string>;
+  total: number | null;
   legendOffset: number;
   legendSort: LegendSortField;
   legendSortAsc: boolean;
+  fullLegend: boolean;
 }
 
 const DEFAULT_CORNER_LABELS: readonly [string, string, string, string] = [
@@ -98,7 +112,8 @@ interface CellState {
   hline: boolean;
   letter: string | null;
   creator: string | null;
-  label: string | null;
+  /** Labels of the points drawn in this cell: one, or several under a shared marker. */
+  labels: string[];
 }
 
 interface CanvasState {
@@ -163,9 +178,11 @@ function resolveOptions(options: QuadrantPlotOptions): ResolvedOptions {
     colorize: (options.colorize ?? false) && (options.ansi ?? true),
     ansi: options.ansi ?? true,
     outstanding: options.outstanding ?? new Set(),
+    total: options.total ?? null,
     legendOffset: Math.max(0, options.legendOffset ?? 0),
     legendSort: options.legendSort ?? "y",
     legendSortAsc: options.legendSortAsc ?? false,
+    fullLegend: options.fullLegend ?? false,
   };
 }
 
@@ -226,7 +243,7 @@ function blankCanvas(options: ResolvedOptions): CanvasState {
   for (let row = 0; row < options.height; row++) {
     const line: CellState[] = [];
     for (let col = 0; col < options.width; col++) {
-      line.push({ dots: 0, vline: false, hline: false, letter: null, creator: null, label: null });
+      line.push({ dots: 0, vline: false, hline: false, letter: null, creator: null, labels: [] });
     }
     cells.push(line);
   }
@@ -289,14 +306,18 @@ function drawMedianLines(canvas: CanvasState, medianXDot: number | null, medianY
   }
 }
 
+/** The unique markers, one cell each: A-Z, a-z, 1-9. */
+const MARKERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789";
+/**
+ * The shared marker: every point past the unique ones, and every point in a
+ * cell that holds more than one. A canvas cell and the legend's marker column
+ * are one character wide, so "10" would push the rest of its row a cell to the
+ * right.
+ */
+const OVERFLOW_MARKER = "*";
+
 function markerLetters(count: number): string[] {
-  const letters: string[] = [];
-  for (let index = 0; index < count; index++) {
-    if (index < 26) letters.push(String.fromCharCode(65 + index));
-    else if (index < 52) letters.push(String.fromCharCode(97 + index - 26));
-    else letters.push(String(index - 51));
-  }
-  return letters;
+  return Array.from({ length: count }, (_unused, index) => MARKERS[index] ?? OVERFLOW_MARKER);
 }
 
 const JITTER_OFFSETS: readonly (readonly [number, number])[] = [
@@ -334,12 +355,24 @@ function placeMarkers(canvas: CanvasState, layout: Layout, points: PlotPoint[]):
       if (cell && cell.letter === null) {
         cell.letter = letter;
         cell.creator = point.creator ?? null;
-        cell.label = point.label;
+        cell.labels = [point.label];
         placed.push({ letter, point, row, col, creator: point.creator ?? null });
         return;
       }
     }
-    placed.push({ letter, point, row: baseRow, col: baseCol, creator: point.creator ?? null });
+    // No free cell on or around the point: it shares its own cell. That cell
+    // and every point in it get the shared marker, so the legend never lists a
+    // marker the canvas does not show.
+    const shared = canvas.cells[baseRow]?.[baseCol];
+    if (!shared) return;
+    const creator = point.creator ?? null;
+    for (const marker of placed) {
+      if (marker.row === baseRow && marker.col === baseCol) marker.letter = OVERFLOW_MARKER;
+    }
+    shared.letter = OVERFLOW_MARKER;
+    if (shared.creator !== creator) shared.creator = null;
+    shared.labels.push(point.label);
+    placed.push({ letter: OVERFLOW_MARKER, point, row: baseRow, col: baseCol, creator });
   });
   return placed;
 }
@@ -359,7 +392,7 @@ function styleMarker(
 
 function renderCell(canvas: CanvasState, cell: CellState, options: ResolvedOptions): string {
   if (cell.letter !== null) {
-    const outstanding = cell.label !== null && options.outstanding.has(cell.label);
+    const outstanding = cell.labels.some((label) => options.outstanding.has(label));
     return styleMarker(cell.letter, cell.creator, outstanding, options);
   }
   if (canvas.braille) {
@@ -382,7 +415,8 @@ function writeAt(chars: string[], start: number, text: string): void {
  * Writes the label `chars` over a row of rendered cells at `start`. Each entry of `cells`
  * is one visible column (a marker may carry its own ANSI codes), so the
  * overwrite never splits an escape sequence. Returns false, writing nothing,
- * when the span is out of range or would hide a marker.
+ * when the span is out of range, would hide a marker, or would end flush
+ * against one: the cell on either side of the label must be free too.
  */
 function writeLabel(
   cells: string[],
@@ -392,7 +426,7 @@ function writeLabel(
 ): boolean {
   const end = start + chars.length;
   if (start < 0 || end > cells.length) return false;
-  for (let col = start; col < end; col++) {
+  for (let col = start - 1; col <= end; col++) {
     if (row[col]?.letter != null) return false;
   }
   chars.forEach((char, index) => {
@@ -402,33 +436,32 @@ function writeLabel(
 }
 
 /**
- * Corner labels are decoration; markers are data. A label that would cover a
- * marker slides toward the centre, staying in its half of the row, and is left
- * out if no free span is found.
+ * Corner labels are decoration; markers and the median line are data. Each
+ * label names the quadrant on its side of the vertical median line, so it
+ * stays on that side; it may end right at the line. A label that would touch a
+ * marker slides toward the line, and is left out when no span is free: it
+ * never covers a marker, either median line or the other label. The caller
+ * skips a row the horizontal median line runs through, where every cell is
+ * part of the line.
  */
 function applyCornerLabels(
   cells: string[],
   row: readonly CellState[],
   canvasWidth: number,
   topRow: boolean,
+  medianCol: number | null,
   options: ResolvedOptions,
 ): void {
   if (canvasWidth < 40) return;
   const [tl, tr, bl, br] = options.cornerLabels;
   const left = [...(topRow ? tl : bl)];
   const right = [...(topRow ? tr : br)];
-  const half = Math.floor(canvasWidth / 2);
-  const leftStart = CORNER_GAP;
-  if (!writeLabel(cells, row, leftStart, left)) {
-    for (let start = leftStart + 1; start + left.length <= half; start++) {
-      if (writeLabel(cells, row, start, left)) break;
-    }
+  const divider = medianCol ?? Math.floor(canvasWidth / 2);
+  for (let start = CORNER_GAP; start + left.length <= divider; start++) {
+    if (writeLabel(cells, row, start, left)) break;
   }
-  const rightStart = canvasWidth - right.length - CORNER_GAP;
-  if (!writeLabel(cells, row, rightStart, right)) {
-    for (let start = rightStart - 1; start >= half; start--) {
-      if (writeLabel(cells, row, start, right)) break;
-    }
+  for (let start = canvasWidth - right.length - CORNER_GAP; start > divider; start--) {
+    if (writeLabel(cells, row, start, right)) break;
   }
 }
 
@@ -536,7 +569,8 @@ function legendHeader(options: ResolvedOptions): string {
   );
   const xCol = formatLegendHeaderCol("x", "x", options.legendSort, options.legendSortAsc, LEGEND_X_WIDTH, false, options.ansi);
   const yCol = formatLegendHeaderCol("y", "y", options.legendSort, options.legendSortAsc, LEGEND_Y_WIDTH, false, options.ansi);
-  return `# ${modelCol}${xCol} ${yCol}`;
+  // Same columns as a legend line: star, marker, blank, model, x, y.
+  return ` # ${modelCol}${xCol} ${yCol}`;
 }
 
 function legendLine(marker: PlacedMarker, options: ResolvedOptions, modelWidth: number): string {
@@ -589,6 +623,9 @@ function legendLinesFor(placed: PlacedMarker[], options: ResolvedOptions): strin
   const limit = options.height;
   const pageSize = Math.max(1, limit - 2);
   const sorted = sortLegendMarkers(placed, options.legendSort, options.legendSortAsc);
+  if (options.fullLegend) {
+    return sorted.map((marker) => legendLine(marker, options, modelWidth));
+  }
   const offset = clampLegendOffset(options.legendOffset, sorted.length, pageSize);
   const page = sorted.slice(offset, offset + pageSize);
   page.forEach((marker) => {
@@ -611,15 +648,21 @@ function topBorder(
   gutterWidth: number,
   legendHeaderText: string,
 ): string {
-  const border = `┌${"─".repeat(options.width)}┐`;
+  // The canvas rows have no side borders, so the corners sit over its first
+  // and last cell, as the bottom border's do.
+  const chars = Array.from({ length: options.width }, () => "─");
+  chars[0] = "┌";
+  chars[options.width - 1] = "┐";
+  const border = chars.join("");
   return `${" ".repeat(gutterWidth)} ${border}${legendHeaderText.length > 0 ? `${LEGEND_GAP}${legendHeaderText}` : ""}`;
 }
 
 function bottomBorder(options: ResolvedOptions, gutterWidth: number, xTicks: TickCol[]): string {
   const chars = Array.from({ length: options.width }, () => "─");
+  for (const tick of xTicks) chars[tick.col] = "┴";
+  // The corners stay corners, also under a tick on the first or last column.
   chars[0] = "└";
   chars[options.width - 1] = "┘";
-  for (const tick of xTicks) chars[tick.col] = "┴";
   return `${" ".repeat(gutterWidth)} ${chars.join("")}`;
 }
 
@@ -699,6 +742,18 @@ export function renderQuadrantDetailed(
   const gutterWidth = gutterWidthFor(yTicks.map((tick) => tick.label));
   const legendLines = legendLinesFor(placed, resolved);
   const cornerRows = new Set([0, resolved.height - 1]);
+  const medianCol =
+    layout.medianXDot === null
+      ? null
+      : layout.canvas.braille
+        ? Math.floor(layout.medianXDot / 2)
+        : layout.medianXDot;
+  const medianRow =
+    layout.medianYDotTop === null
+      ? null
+      : layout.canvas.braille
+        ? Math.floor(layout.medianYDotTop / 4)
+        : layout.medianYDotTop;
   const canvasRows = layout.canvas.cells.map((row) =>
     row.map((cell) => renderCell(layout.canvas, cell, resolved)),
   );
@@ -706,9 +761,9 @@ export function renderQuadrantDetailed(
   lines.push(topBorder(resolved, gutterWidth, legendHeader(resolved)));
   for (let row = 0; row < resolved.height; row++) {
     const cells = canvasRows[row] ?? [];
-    if (cornerRows.has(row) && !resolved.colorize) {
+    if (cornerRows.has(row) && row !== medianRow && !resolved.colorize) {
       const cellRow = layout.canvas.cells[row] ?? [];
-      applyCornerLabels(cells, cellRow, resolved.width, row === 0, resolved);
+      applyCornerLabels(cells, cellRow, resolved.width, row === 0, medianCol, resolved);
     }
     const tick = yTicks.find((entry) => entry.row === row);
     const gutter = (tick?.label ?? "").padStart(gutterWidth);
@@ -716,9 +771,19 @@ export function renderQuadrantDetailed(
     const line = `${gutter} ${cells.join("")}${legend.length > 0 ? `${LEGEND_GAP}${legend}` : ""}`;
     lines.push(line.trimEnd());
   }
-  lines.push(bottomBorder(resolved, gutterWidth, xTicks));
-  lines.push(xTickLabelLine(resolved, gutterWidth, xTicks).trimEnd());
-  lines.push(statsLine(valid.length, points.length, stats, resolved));
+  // A full legend longer than the canvas runs on in its own column: beside
+  // the bottom border and the tick labels, then on lines of their own.
+  const legendCol = gutterWidth + 1 + resolved.width + LEGEND_GAP.length;
+  const besideLegend = (line: string, index: number): string => {
+    const legend = resolved.fullLegend ? (legendLines[index] ?? "") : "";
+    return legend.length > 0 ? `${line.padEnd(legendCol)}${legend}` : line.trimEnd();
+  };
+  lines.push(besideLegend(bottomBorder(resolved, gutterWidth, xTicks), resolved.height));
+  lines.push(besideLegend(xTickLabelLine(resolved, gutterWidth, xTicks), resolved.height + 1));
+  for (let index = resolved.height + 2; index < legendLines.length; index++) {
+    lines.push(besideLegend("", index));
+  }
+  lines.push(statsLine(placed.length, resolved.total ?? points.length, stats, resolved));
 
   const legendPageSize = Math.max(1, resolved.height - 2);
   const legendSorted = sortLegendMarkers(placed, resolved.legendSort, resolved.legendSortAsc);
@@ -728,7 +793,7 @@ export function renderQuadrantDetailed(
     text: lines.join("\n"),
     stats,
     placed,
-    plotted: valid.length,
+    plotted: placed.length,
     legend: {
       total: legendSorted.length,
       offset: legendOffset,
@@ -769,6 +834,8 @@ export interface ModelsPlotOptions {
   legendOffset?: number;
   legendSort?: LegendSortField;
   legendSortAsc?: boolean;
+  /** A legend row for every plotted point; see `QuadrantPlotOptions.fullLegend`. */
+  fullLegend?: boolean;
 }
 
 export interface ModelPointInfo {
@@ -848,7 +915,9 @@ export function modelsToPoints(models: FreeModel[], options: ModelsPlotOptions =
         candidate.x !== null &&
         candidate.y !== null &&
         Number.isFinite(candidate.x) &&
-        Number.isFinite(candidate.y),
+        Number.isFinite(candidate.y) &&
+        // A $0 price (a free model) has no place on a log axis.
+        (!logX || candidate.x > 0),
     );
   const omitted = models.length - candidates.length;
 
@@ -927,10 +996,12 @@ export function renderModelsQuadrant(
     ...(options.ansi !== undefined ? { ansi: options.ansi } : {}),
     cornerLabels: info.cornerLabels,
     outstanding: info.outstanding,
+    total: info.total,
     xFormat: formatPlotX,
     ...(options.legendOffset !== undefined ? { legendOffset: options.legendOffset } : {}),
     ...(options.legendSort !== undefined ? { legendSort: options.legendSort } : {}),
     ...(options.legendSortAsc !== undefined ? { legendSortAsc: options.legendSortAsc } : {}),
+    ...(options.fullLegend !== undefined ? { fullLegend: options.fullLegend } : {}),
   });
   return { text: result.text, legend: result.legend };
 }

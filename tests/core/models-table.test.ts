@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { demoModels } from "../../src/api/demo.js";
 import {
+  MODEL_COLUMN_HEADERS,
+  MODEL_COL_WIDTH,
+  MODEL_SORT_FIELDS,
   activeFilterLabels,
   filterModels,
   formatColumnHeader,
   formatCurrency,
   formatNumber,
+  formatPrice,
   formatSortStatus,
   formatValue,
   modelTableLayout,
@@ -45,7 +49,8 @@ describe("filterModels", () => {
       return intel !== null && intel >= 70;
     })).toBe(true);
     const capped = filterModels(models, { ...BASE_FILTERS, maxCost: 0.5 });
-    expect(capped).toHaveLength(12);
+    // Twelve priced models at or under $0.50, and the free one.
+    expect(capped).toHaveLength(13);
     expect(capped.every((model) => {
       const cost = costPerTask(model);
       return cost !== null && cost <= 0.5;
@@ -60,34 +65,52 @@ describe("filterModels", () => {
 
   it("treats --cheap as at or below the median cost per task", () => {
     const models = demoModels();
-    const costs = models.map(costPerTask).filter((cost): cost is number => cost !== null);
+    // The median of the 34 costs above $0: the plot's median line.
+    const costs = models
+      .map(costPerTask)
+      .filter((cost): cost is number => cost !== null && cost > 0);
     const sorted = [...costs].sort((a, b) => a - b);
     const medianCost = ((sorted[16] ?? 0) + (sorted[17] ?? 0)) / 2;
+    expect(medianCost).toBeCloseTo(1.45, 10);
     const cheap = filterModels(models, { ...BASE_FILTERS, cheap: true });
-    expect(cheap).toHaveLength(17);
+    // Seventeen priced models and the free one.
+    expect(cheap).toHaveLength(18);
     expect(cheap.every((model) => (costPerTask(model) ?? Infinity) <= medianCost)).toBe(true);
   });
 
-  it("drops models without a cost per task from --max-cost and --cheap", () => {
+  it("keeps free models in --max-cost and --cheap, and drops models without a cost", () => {
     const [first] = demoModels();
     const models = [
       ...demoModels(),
       withCosts(first as FreeModel, null, null),
       withCosts(first as FreeModel, 0, 0),
     ];
+    // The 34 priced demo models and the free one; not the two without a cost.
     const capped = filterModels(models, { ...BASE_FILTERS, maxCost: 1_000_000 });
-    expect(capped).toHaveLength(34);
+    expect(capped).toHaveLength(35);
+    expect(capped.map((model) => model.slug)).toContain("bramble-open");
+    expect(
+      filterModels(models, { ...BASE_FILTERS, maxCost: 0.01 }).map((model) => model.slug),
+    ).toEqual(["bramble-open"]);
+    // The median is taken over the costs above $0, so a free model does not move it.
     const cheap = filterModels(models, { ...BASE_FILTERS, cheap: true });
-    expect(cheap).toHaveLength(17);
+    expect(cheap).toHaveLength(18);
+    expect(cheap.map((model) => model.slug)).toContain("bramble-open");
   });
 });
 
 describe("costPerTask", () => {
-  it("reads cost_per_task.total_cost and treats missing or $0.00 as no cost", () => {
+  it("reads cost_per_task.total_cost: $0 for a free model, null when missing", () => {
     const [first] = demoModels() as [FreeModel];
     expect(costPerTask(first)).toBe(0.28);
     expect(indexRunCost(first)).toBe(407);
     expect(costPerTask(withCosts(first, null, 407))).toBeNull();
+    // A free model (both token prices $0) really costs $0 per task.
+    const free = demoModels().find((model) => model.slug === "bramble-open") as FreeModel;
+    expect(costPerTask(free)).toBe(0);
+    expect(indexRunCost(free)).toBe(0);
+    expect(costPerTask(withCosts(free, null, null))).toBeNull();
+    // A $0.00 cost on a model that charges for tokens cannot be right: no cost.
     expect(costPerTask(withCosts(first, 0, 0))).toBeNull();
     expect(indexRunCost(withCosts(first, 0, 0))).toBeNull();
     // Entries cached before cost per task was read can lack the object.
@@ -114,6 +137,17 @@ describe("modelValue", () => {
     expect(valueFloor([])).toBeNull();
   });
 
+  it("gives a free model no value and keeps it out of the floor", () => {
+    const free = bySlug("bramble-open");
+    const smartFree = { ...free, slug: "smart-free", evaluations: { ...free.evaluations } };
+    smartFree.evaluations.artificial_analysis_intelligence_index = 99;
+    expect(costPerTask(smartFree)).toBe(0);
+    // Intelligence ÷ $0 is not a number.
+    expect(modelValue(smartFree, floor)).toBeNull();
+    expect(modelValue(smartFree, 0)).toBeNull();
+    expect(valueFloor([...models, smartFree])).toBe(60.8);
+  });
+
   it("is intelligence divided by cost per task at or above the floor, else null", () => {
     expect(modelValue(bySlug("kestrel-1-max"), floor)).toBeCloseTo(71.8 / 4.8, 10);
     // 61.2 is just above the floor, 60.4 just below it.
@@ -138,7 +172,12 @@ describe("sortModels", () => {
   it("sorts by the engineering index and by cost per task", () => {
     expect(sortModels(demoModels(), "eng", false)[0]?.slug).toBe("lumen-forge-x2");
     expect(sortModels(demoModels(), "cost", true)[0]?.slug).toBe("lumen-forge-x2");
-    expect(sortModels(demoModels(), "cost", false)[0]?.slug).toBe("halcyon-s");
+    // Cheapest first: the free model, then the cheapest priced one.
+    expect(
+      sortModels(demoModels(), "cost", false)
+        .slice(0, 2)
+        .map((model) => model.slug),
+    ).toEqual(["bramble-open", "halcyon-s"]);
   });
 
   it("sorts by release date ascending", () => {
@@ -181,6 +220,19 @@ describe("formatColumnHeader", () => {
     expect(header).toContain("Intel↓");
     expect(header).toContain("\x1b[22m");
   });
+
+  it("right-aligns every label in its column, as the values under it are", () => {
+    const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
+    for (const field of MODEL_SORT_FIELDS) {
+      const other = field === "intel" ? "eng" : "intel";
+      const label = MODEL_COLUMN_HEADERS[field];
+      const width = MODEL_COL_WIDTH[field];
+      expect(formatColumnHeader(field, other, false)).toBe(label.padStart(width));
+      // The active column's arrow is part of the right-aligned text.
+      expect(plain(formatColumnHeader(field, field, false))).toBe(`${label}↓`.padStart(width));
+      expect(plain(formatColumnHeader(field, field, true))).toBe(`${label}↑`.padStart(width));
+    }
+  });
 });
 
 describe("formatSortStatus", () => {
@@ -194,6 +246,16 @@ describe("formatNumber", () => {
     expect(formatNumber(240, 0)).toBe("240");
     expect(formatNumber(61.2)).toBe("61.2");
     expect(formatNumber(70)).toBe("70");
+  });
+});
+
+describe("formatPrice", () => {
+  it("prints a token price of exactly $0 as free", () => {
+    expect(formatPrice(0)).toBe("free");
+    expect(formatPrice(0.6)).toBe("$0.6");
+    expect(formatPrice(0.0051)).toBe("$0.0051");
+    // Unknown is still a dash: only a real $0 is free.
+    expect(formatPrice(null)).toBe("—");
   });
 });
 

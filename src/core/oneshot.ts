@@ -19,8 +19,8 @@ import {
 } from "./compare-table.js";
 import {
   VALUE_DEFINITION,
-  formatCurrency,
   formatNumber,
+  formatPrice,
   formatRelease,
   formatValue,
   prepareModelTable,
@@ -210,11 +210,11 @@ const MODEL_TEXT_COLUMNS: readonly TextColumn[] = [
     align: "right",
     cell: (model, row) => formatValue(modelValue(model, row.floor)),
   },
-  { header: "$/task", align: "right", cell: (model) => formatCurrency(costPerTask(model)) },
+  { header: "$/task", align: "right", cell: (model) => formatPrice(costPerTask(model)) },
   {
     header: "out$/1M",
     align: "right",
-    cell: (model) => formatCurrency(model.pricing.price_1m_output_tokens),
+    cell: (model) => formatPrice(model.pricing.price_1m_output_tokens),
   },
   {
     header: "tok/s",
@@ -289,6 +289,8 @@ export function formatPlotText(
     ansi: options.color,
     width: options.width,
     height: plotHeight(options, info.plotted),
+    // Piped or printed output cannot scroll: every plotted point gets its row.
+    fullLegend: true,
   });
   return `${text}\n★ marks outstanding models (cost-band leaders and the Pareto frontier)\n${footer(meta)}\n`;
 }

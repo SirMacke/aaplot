@@ -99,7 +99,7 @@ describe("aaplot models", () => {
     const valued = parsed.models.filter((model) => model.value !== null);
     const unvalued = parsed.models.filter((model) => model.value === null);
     expect(valued).toHaveLength(17);
-    expect(unvalued).toHaveLength(17);
+    expect(unvalued).toHaveLength(18);
     const floor = Math.min(...valued.map((model) => model.intelligence_index));
     expect(Math.max(...unvalued.map((model) => model.intelligence_index))).toBeLessThan(floor);
     // Valued models come first, best value first.
@@ -134,10 +134,12 @@ describe("aaplot models", () => {
         ) as { models: Array<{ cost_per_task: number }> }
       ).models.map((model) => model.cost_per_task);
     const capped = costs({ ...initialFilters, maxCost: 0.1 });
-    expect(capped).toEqual([0.062, 0.072, 0.092]);
-    // Median demo cost per task is $1.45: 17 of 34 models sit at or below it.
+    // The free model costs $0 per task, so it passes every cost filter.
+    expect(capped).toEqual([0, 0.062, 0.072, 0.092]);
+    // Median demo cost per task is $1.45 over the 34 priced models: 17 of them
+    // sit at or below it, and so does the free one.
     const cheap = costs({ ...initialFilters, cheap: true });
-    expect(cheap).toHaveLength(17);
+    expect(cheap).toHaveLength(18);
     expect(Math.max(...cheap)).toBe(1.3);
   });
 
@@ -153,6 +155,31 @@ describe("aaplot models", () => {
       const cell = line.slice(0, valueEnd).trim().split(/\s+/).at(-1);
       expect(cell).not.toBe("0");
     }
+  });
+
+  it("prints a free model's output price and cost per task as free, and no value", () => {
+    const text = formatModelsText(demoModels(), META, {
+      ...MODELS_OPTIONS,
+      filters: { ...initialFilters, creator: "bramble" },
+    });
+    const row = text.split("\n").find((line) => line.includes("bramble-open")) ?? "";
+    // intel, eng, value, $/task, out$/1M, tok/s
+    expect(row).toMatch(/bramble-open +Bramble +24\.8 +17\.5 +— +free +free +140 /);
+    expect(text).not.toMatch(/\$0 /);
+    // JSON keeps the numbers: price and cost are 0. Intelligence ÷ $0 has no value.
+    const parsed = JSON.parse(
+      formatModelsJson(demoModels(), META, {
+        ...MODELS_OPTIONS,
+        filters: { ...initialFilters, creator: "bramble" },
+      }),
+    ) as { models: Array<Record<string, unknown>> };
+    expect(parsed.models.find((model) => model.slug === "bramble-open")).toMatchObject({
+      price_1m_input_tokens: 0,
+      price_1m_output_tokens: 0,
+      cost_per_task: 0,
+      index_run_cost: 0,
+      value: null,
+    });
   });
 
   it("says so when nothing matches", () => {
@@ -187,6 +214,35 @@ describe("aaplot plot", () => {
     golden("plot.json", formatPlotJson(demoModels(), META, PLOT_OPTIONS));
   });
 
+  it("prints plotted/total in the stats line, the same counts as the JSON", () => {
+    const cases: PlotOutputOptions[] = [
+      PLOT_OPTIONS,
+      { ...PLOT_OPTIONS, top: 10 },
+      { ...PLOT_OPTIONS, filters: { ...initialFilters, creator: "kestrel" } },
+      // The free model has no place on a log price axis: 34 of 35 are plotted.
+      { ...PLOT_OPTIONS, x: "output_price", top: 40 },
+    ];
+    const counts = cases.map((options) => {
+      const parsed = JSON.parse(formatPlotJson(demoModels(), META, options)) as {
+        total: number;
+        plotted: number;
+        omitted: number;
+        points: unknown[];
+      };
+      expect(parsed.points).toHaveLength(parsed.plotted);
+      expect(formatPlotText(demoModels(), META, options)).toContain(
+        `n=${parsed.plotted}/${parsed.total}  median`,
+      );
+      return [parsed.plotted, parsed.total, parsed.omitted];
+    });
+    expect(counts).toEqual([
+      [25, 35, 1],
+      [10, 35, 1],
+      [6, 6, 0],
+      [34, 35, 1],
+    ]);
+  });
+
   it("emits no ANSI escapes unless color is on", () => {
     const plain = formatPlotText(demoModels(), META, PLOT_OPTIONS);
     expect(plain).not.toContain("\u001b[");
@@ -197,6 +253,30 @@ describe("aaplot plot", () => {
 
   it("fits the whole legend by default", () => {
     expect(formatPlotText(demoModels(), META, PLOT_OPTIONS)).not.toContain("more");
+  });
+
+  it("prints every plotted point's legend row when --height is shorter than the legend", () => {
+    const options = { ...PLOT_OPTIONS, ascii: true, top: 14, height: 4, width: 44 };
+    const text = formatPlotText(demoModels(), META, options);
+    const parsed = JSON.parse(formatPlotJson(demoModels(), META, options)) as {
+      points: Array<{ slug: string }>;
+    };
+    expect(parsed.points).toHaveLength(14);
+    expect(text).not.toContain("more");
+    const lines = text.split("\n");
+    const top = lines.findIndex((line) => line.includes("┌"));
+    const stats = lines.findIndex((line) => line.startsWith("n=14/35"));
+    const legendCol = (lines[top] ?? "").indexOf(" # model");
+    // One row per point, in the legend's column, between the header and the stats line.
+    const legend = lines.slice(top + 1, stats).map((line) => line.slice(legendCol));
+    expect(legend.filter((row) => /^[★ ][A-N] /.test(row))).toHaveLength(14);
+    for (const point of parsed.points) {
+      expect(legend.some((row) => row.slice(3).startsWith(`${point.slug} `)), point.slug).toBe(true);
+    }
+    // The canvas keeps its four rows: the legend runs on beside and below the frame.
+    const bottom = lines.findIndex((line, index) => index > top && /^\s+[└┴]/.test(line));
+    expect(bottom - top - 1).toBe(4);
+    expect(lines[bottom]?.slice(legendCol)).toMatch(/^[★ ]E /);
   });
 
   it("honours axes and --top in JSON", () => {
@@ -257,11 +337,12 @@ function checkPipedPlot(text: string, height: number | null): void {
   expect(top).toBeGreaterThan(-1);
   const start = lines[top]!.indexOf("┌");
   expect(lines[top]!.slice(start)).toMatch(
-    new RegExp(`^┌─{${SWEEP_WIDTH}}┐( {${LEGEND_GAP_WIDTH}}# |$)`),
+    // Corners included, the border is as wide as the canvas; "#" heads the marker column.
+    new RegExp(`^┌─{${SWEEP_WIDTH - 2}}┐( {${LEGEND_GAP_WIDTH + 1}}# |$)`),
   );
-  // An x tick may sit on either end of the bottom border, so its corners can be ┴.
+  // An x tick on the first or last column does not replace the corner.
   expect(lines[bottom]!.slice(0, start).trim()).toBe("");
-  expect(lines[bottom]!.slice(start)).toMatch(/^[└┴][─┴]*[┘┴]$/);
+  expect(lines[bottom]!.slice(start, start + SWEEP_WIDTH)).toMatch(/^└[─┴]*┘$/);
 
   const rows = lines.slice(top + 1, bottom);
   if (height !== null) expect(rows).toHaveLength(height);
@@ -273,19 +354,23 @@ function checkPipedPlot(text: string, height: number | null): void {
     const canvas = row.slice(start, start + SWEEP_WIDTH);
     expect(canvas).not.toContain("★");
     canvasLetters.push(...(canvas.match(/[A-Z]/g) ?? []));
+  }
+  // The legend runs beside the canvas and, when it is longer, on past the
+  // frame down to the stats line.
+  const stats = lines.findIndex((line) => line.startsWith("n="));
+  for (const row of lines.slice(top + 1, stats)) {
     const rest = row.slice(start + SWEEP_WIDTH);
     if (rest.trim() === "") continue;
     // The legend starts in the same column on every row: nothing shifted it.
     expect(rest.slice(0, LEGEND_GAP_WIDTH)).toBe(" ".repeat(LEGEND_GAP_WIDTH));
-    const legend = row.slice(legendCol);
-    if (legend.startsWith("… ")) continue; // "… ↓n more" paging hint
-    const entry = /^[★ ]([A-Z]) /.exec(legend);
+    const entry = /^[★ ]([A-Z]) /.exec(row.slice(legendCol));
     expect(entry, row).not.toBeNull();
     legendLetters.push(entry![1]!);
   }
   expect(new Set(canvasLetters).size).toBe(canvasLetters.length);
   expect(canvasLetters).toHaveLength(plotted);
-  for (const letter of legendLetters) expect(canvasLetters).toContain(letter);
+  // Every plotted point has its legend row: nothing is paged away.
+  expect([...legendLetters].sort()).toEqual([...canvasLetters].sort());
 }
 
 describe("aaplot plot piped output", () => {

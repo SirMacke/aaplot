@@ -1,6 +1,6 @@
 Intelligence Index vs cost per task (USD) (log)
 
-      ┌────────────────────────────────────────────────────────────┐    # model                x [1m    y↓[22m
+      ┌──────────────────────────────────────────────────────────┐     # model                x [1m    y↓[22m
         cheap + smart                     ⡇       pricey + smart      ★[1;4mA[0m lumen-forge-x2     $11   77.9
                                           ⡇                    [1;4mA[0m      ★[1;4mB[0m quarry-frontier   $9.3   76.5
                                           ⡇                  [1;4mB[0m        ★[1;4mC[0m nimbus-omni       $6.3   74.2
@@ -27,4 +27,4 @@ Intelligence Index vs cost per task (USD) (log)
         cheap + weaker                    ⡇      pricey + weaker
       └───────┴──────────┴────────┴───────┴──────────┴────────┴──┘
             $0.2       $0.5      $1      $2         $5       $10
-n=25/25  median cost per task (USD): $1.9  median Intelligence Index: 64.7  ★ 15 outstanding
+n=25/35  median cost per task (USD): $1.9  median Intelligence Index: 64.7  ★ 15 outstanding

@@ -11,7 +11,7 @@
     "cheap": false
   },
   "sort": "value",
-  "count": 34,
+  "count": 35,
   "models": [
     {
       "slug": "kestrel-1",
@@ -429,6 +429,28 @@
       "price_1m_cache_hit_tokens": 0.03,
       "price_1m_cache_write_tokens": 0.15,
       "mean_output_tokens_per_second": 275,
+      "mean_time_to_first_token_seconds": 0.5
+    },
+    {
+      "slug": "bramble-open",
+      "name": "Bramble Open",
+      "creator": "Bramble",
+      "release_date": "2025-04-03",
+      "intelligence_index": 24.8,
+      "engineering_index": 17.5,
+      "finance_and_accounting_index": 23.3,
+      "legal_index": 22.8,
+      "healthcare_and_medical_index": null,
+      "strategy_and_ops_index": 25.8,
+      "economics_index": 25.8,
+      "value": null,
+      "cost_per_task": 0,
+      "index_run_cost": 0,
+      "price_1m_input_tokens": 0,
+      "price_1m_output_tokens": 0,
+      "price_1m_cache_hit_tokens": null,
+      "price_1m_cache_write_tokens": null,
+      "mean_output_tokens_per_second": 140,
       "mean_time_to_first_token_seconds": 0.5
     },
     {

@@ -90,7 +90,10 @@ export function formatSortStatus(sort: ModelSortField, ascending: boolean): stri
   return `${MODEL_SORT_LABELS[sort]} ${arrow} (${hint})`;
 }
 
-/** Bold label + arrow on the active sort column; fixed width includes the arrow. */
+/**
+ * Bold label + arrow on the active sort column; fixed width includes the arrow.
+ * Right-aligned like the values under it: every sortable column is.
+ */
 export function formatColumnHeader(
   field: ModelSortField,
   activeSort: ModelSortField,
@@ -98,14 +101,9 @@ export function formatColumnHeader(
 ): string {
   const label = MODEL_COLUMN_HEADERS[field];
   const width = MODEL_COL_WIDTH[field];
-  const alignStart = field !== "value" && field !== "cost";
-  if (field !== activeSort) {
-    return alignStart ? label.padEnd(width) : label.padStart(width);
-  }
+  if (field !== activeSort) return label.padStart(width);
   const arrow = ascending ? "↑" : "↓";
-  const text = `${label}${arrow}`;
-  const padded = alignStart ? text.padEnd(width) : text.padStart(width);
-  return `${HEADER_BOLD_ON}${padded}${HEADER_BOLD_OFF}`;
+  return `${HEADER_BOLD_ON}${`${label}${arrow}`.padStart(width)}${HEADER_BOLD_OFF}`;
 }
 
 export function columnGap(): string {
@@ -144,8 +142,15 @@ export function sortKey(
   }
 }
 
+/**
+ * `--cheap` keeps models at or below the median cost per task. The median is
+ * taken over the costs above $0, the ones the plot's log axis can show, so it
+ * is the plot's median line; free models are below it.
+ */
 function cheapThreshold(models: FreeModel[]): number | null {
-  const costs = models.map(costPerTask).filter((value): value is number => value !== null);
+  const costs = models
+    .map(costPerTask)
+    .filter((value): value is number => value !== null && value > 0);
   return median(costs);
 }
 
@@ -230,6 +235,15 @@ export function formatCurrency(value: number | null): string {
   // Below ten cents two decimals lose the number: $0.0051 would print as $0.01.
   if (value > 0 && value < 0.1) return `$${toSignificant(value, 2)}`;
   return `$${trimZeros(value.toFixed(2))}`;
+}
+
+/**
+ * A token price, or an Intelligence Index cost. Exactly $0 is a real amount:
+ * the model is free to call, so its tokens and its tasks cost nothing. It
+ * prints as "free"; a missing amount prints as "—".
+ */
+export function formatPrice(value: number | null): string {
+  return value === 0 ? "free" : formatCurrency(value);
 }
 
 export function formatRelease(value: string | null): string {

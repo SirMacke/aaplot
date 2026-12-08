@@ -6,7 +6,12 @@ import {
   intelligenceIndex,
   modelValue,
 } from "./metrics.js";
-import { formatCurrency, formatNumber, formatRelease, formatValue } from "./models-table.js";
+import {
+  formatNumber,
+  formatPrice,
+  formatRelease,
+  formatValue,
+} from "./models-table.js";
 
 export type CompareAlign = "left" | "right";
 export type CompareBetter = "higher" | "lower" | null;
@@ -49,7 +54,8 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     id: "creator",
     label: "Creator",
     better: null,
-    align: "left",
+    // Right-aligned like the header above it and the values below it.
+    align: "right",
     value: () => null,
     display: (model) => model.model_creator.name,
   },
@@ -101,7 +107,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     better: "lower",
     align: "right",
     value: costPerTask,
-    display: (model) => formatCurrency(costPerTask(model)),
+    display: (model) => formatPrice(costPerTask(model)),
   },
   {
     id: "input_price",
@@ -109,7 +115,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     better: "lower",
     align: "right",
     value: (model) => model.pricing.price_1m_input_tokens,
-    display: (model) => formatCurrency(model.pricing.price_1m_input_tokens),
+    display: (model) => formatPrice(model.pricing.price_1m_input_tokens),
   },
   {
     id: "output_price",
@@ -117,7 +123,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     better: "lower",
     align: "right",
     value: (model) => model.pricing.price_1m_output_tokens,
-    display: (model) => formatCurrency(model.pricing.price_1m_output_tokens),
+    display: (model) => formatPrice(model.pricing.price_1m_output_tokens),
   },
   {
     id: "release",
@@ -224,7 +230,7 @@ export function formatCompareTable(
     COMPARE_RULE +
     models
       .slice(start, end)
-      .map((model) => formatCompareCell(model.slug, colWidth, false, "left"))
+      .map((model) => formatCompareCell(model.slug, colWidth, false, "right"))
       .join("");
   const rows = buildCompareRows(models, floor).map((row) => {
     const label = `${row.label.padEnd(labelWidth)}${COMPARE_RULE}`;

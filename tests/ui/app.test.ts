@@ -8,6 +8,7 @@ import { ApiError } from "../../src/api/client.js";
 import { demoArenas, demoModels } from "../../src/api/demo.js";
 import { KeyStore } from "../../src/core/config.js";
 import { DataService } from "../../src/core/data.js";
+import { stripAnsi } from "../../src/core/oneshot.js";
 import App from "../../src/ui/app.js";
 import { getState, resetState, setState } from "../../src/ui/store.js";
 
@@ -56,7 +57,7 @@ describe("App shell", () => {
 
     await waitForFrame(stdout, "Models");
     const frame = lastFrame(stdout);
-    expect(frame).toContain("34/34");
+    expect(frame).toContain("35/35");
     expect(frame).toContain("lumen-forge-x2");
     expect(frame).toContain("quota 96/100");
     expect(frame).toContain("artificialanalysis.ai");
@@ -75,7 +76,7 @@ describe("App shell", () => {
   it("shows the engineering index and cost per task in the models table", async () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 
-    await waitForFrame(stdout, "34/34");
+    await waitForFrame(stdout, "35/35");
     const header = lastFrame(stdout)
       .split("\n")
       .find((line) => line.includes("Slug"));
@@ -94,11 +95,34 @@ describe("App shell", () => {
     expect(first).toMatch(/kestrel-1\s+61\.2\s+52\.4\s+219\s+\$0\.28\s/);
   });
 
+  it("right-aligns the models table headers over their right-aligned values", async () => {
+    const { stdout } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "35/35");
+    const lines = stripAnsi(lastFrame(stdout)).split("\n");
+    const header = lines.find((line) => line.includes("Slug")) ?? "";
+    const row = lines.find((line) => line.includes("lumen-forge-x2")) ?? "";
+    const endOf = (line: string, text: string) => line.indexOf(text) + text.length;
+    // The default sort is by date, so that header carries the arrow.
+    for (const [label, value] of [
+      ["Intel", "77.9"],
+      ["Eng", "74.1"],
+      ["Value", "7.08"],
+      ["$/task", "$11"],
+      ["Speed", "95"],
+      ["Date↓", "2026-06-11"],
+    ] as const) {
+      expect(header).toContain(label);
+      expect(row).toContain(value);
+      expect(endOf(header, label), label).toBe(endOf(row, value));
+    }
+  });
+
   it("opens a detail card with intel, the six capability indexes and both costs", async () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 
     // Default sort is newest first: lumen-forge-x2.
-    await waitForFrame(stdout, "34/34");
+    await waitForFrame(stdout, "35/35");
     stdin.write("\r");
     await waitForFrame(stdout, "enter or esc close");
     const frame = lastFrame(stdout);
@@ -110,10 +134,30 @@ describe("App shell", () => {
     expect(frame).not.toMatch(/\bcode\b/);
   });
 
+  it("shows a free model's prices as free in the detail card", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "35/35");
+    stdin.write("/");
+    await waitForFrame(stdout, "search:");
+    stdin.write("bramble-open");
+    await waitForFrame(stdout, "1/35");
+    stdin.write("\r");
+    await waitForFrame(stdout, 'search:"bramble-open"');
+    stdin.write("\r");
+    await waitForFrame(stdout, "enter or esc close");
+    const frame = lastFrame(stdout);
+    expect(frame).toContain("Bramble Open");
+    expect(frame).toContain("input free · output free");
+    // A free model's Intelligence Index run cost $0, which reads as "free" too.
+    expect(frame).toContain("value — · cost/task free · index run free");
+    expect(frame).not.toContain("$0 ");
+  });
+
   it("switches the plot Y axis to engineering with e", async () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 
-    await waitForFrame(stdout, "34/34");
+    await waitForFrame(stdout, "35/35");
     stdin.write("2");
     await waitForFrame(stdout, "intel vs $/task (log X, top 25 by intel)");
     expect(lastFrame(stdout)).toContain("cost per task (USD)");
@@ -183,7 +227,7 @@ describe("App shell", () => {
       await waitForFrame(stdout, "Paste your key");
       stdin.write("test-key-1234567890");
       stdin.write("\n");
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
 
       expect(await keyStore.read()).toBe("test-key-1234567890");
       expect(fakeService.loadModels).toHaveBeenCalled();
@@ -213,7 +257,7 @@ describe("App shell", () => {
         serviceFactory: () => fakeService as unknown as DataService,
       });
 
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
       expect(fakeService.loadModels).toHaveBeenCalled();
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -258,6 +302,28 @@ describe("App shell", () => {
     expect(frame).not.toContain("Idx$");
   });
 
+  it("right-aligns the Compare headers over their values", async () => {
+    const { stdout } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "Models");
+    await vi.waitFor(() => {
+      setState({ plotPins: ["kestrel-1", "lumen-forge-x2"], tab: "compare" });
+      expect(lastFrame(stdout)).toContain("kestrel-1");
+    });
+    const lines = stripAnsi(lastFrame(stdout)).split("\n");
+    const header = lines.find((line) => line.includes("lumen-forge-x2")) ?? "";
+    const intel = lines.find((line) => line.startsWith("Intel")) ?? "";
+    const creator = lines.find((line) => line.startsWith("Creator")) ?? "";
+    for (const [slug, score, name] of [
+      ["kestrel-1", "61.2", "Kestrel Labs"],
+      ["lumen-forge-x2", "77.9", "Lumen Forge"],
+    ] as const) {
+      const end = header.indexOf(slug) + slug.length;
+      expect(intel.slice(end - score.length, end), slug).toBe(score);
+      expect(creator.slice(end - name.length, end), slug).toBe(name);
+    }
+  });
+
   it("gives a compared model below the value floor a dash, not a zero", async () => {
     const { stdout } = mountApp({ demo: true, widthOverride: 140 });
 
@@ -294,7 +360,7 @@ describe("App shell", () => {
         serviceFactory: () => fakeService as unknown as DataService,
       });
 
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
       const tts = demoArenas().tts;
       setState({ data: { ...getState().data, arenas: { tts } } });
       stdin.write("r");
@@ -333,7 +399,7 @@ describe("App shell", () => {
         serviceFactory: () => fakeService as unknown as DataService,
       });
 
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
       setState({ tab: "media" });
       await waitForFrame(stdout, "resets in 1h");
     } finally {

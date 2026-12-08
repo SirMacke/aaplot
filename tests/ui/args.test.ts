@@ -13,6 +13,7 @@ describe("parseArgs", () => {
       maxCost: null,
       cheap: false,
       help: false,
+      version: false,
       json: false,
       slugs: [],
       sort: null,
@@ -34,6 +35,14 @@ describe("parseArgs", () => {
     expect(args.cheap).toBe(true);
     expect(args.help).toBe(true);
     expect(parseArgs(["-h"]).help).toBe(true);
+  });
+
+  it("parses --version and -v, with or without a command", () => {
+    expect(parseArgs(["--version"])).toMatchObject({ version: true, error: null });
+    expect(parseArgs(["-v"])).toMatchObject({ version: true, error: null });
+    expect(parseArgs(["plot", "--version"])).toMatchObject({ version: true, error: null });
+    // Like --help, it is not a usage error to give compare no slugs with it.
+    expect(parseArgs(["compare", "-v"])).toMatchObject({ version: true, error: null });
   });
 
   it("parses value flags", () => {

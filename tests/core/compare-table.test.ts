@@ -60,6 +60,31 @@ describe("buildCompareRows", () => {
     expect(byId.ttft?.cells.every((cell) => !cell.winner)).toBe(true);
   });
 
+  it("shows a free model's $0 prices and $0 cost per task as free, and gives it no value", () => {
+    const rows = buildCompareRows(bySlug("kestrel-1", "bramble-open"), FLOOR);
+    const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
+
+    // $0 in and out is a real price: the cheapest in the row.
+    expect(byId.input_price?.cells.map((cell) => cell.text)).toEqual(["$0.3", "free"]);
+    expect(byId.input_price?.cells.map((cell) => cell.winner)).toEqual([false, true]);
+    expect(byId.output_price?.cells.map((cell) => cell.text)).toEqual(["$0.6", "free"]);
+    expect(byId.output_price?.cells.map((cell) => cell.winner)).toEqual([false, true]);
+    // A free model's tasks cost $0: the cheapest in the row.
+    expect(byId.task_cost?.cells.map((cell) => cell.text)).toEqual(["$0.28", "free"]);
+    expect(byId.task_cost?.cells.map((cell) => cell.winner)).toEqual([false, true]);
+    // Intelligence ÷ $0 is not a number: no value, whatever the floor.
+    expect(byId.value?.cells.map((cell) => cell.text)).toEqual(["219", "—"]);
+    const lowFloor = buildCompareRows(bySlug("kestrel-1", "bramble-open"), 0);
+    expect(lowFloor.find((row) => row.id === "value")?.cells.map((cell) => cell.text)).toEqual([
+      "219",
+      "—",
+    ]);
+
+    const table = formatCompareTable(bySlug("kestrel-1", "bramble-open"), 60, FLOOR);
+    expect(table).toMatch(/In \$\/1M +│ +\$0\.3 +free★/);
+    expect(table).not.toMatch(/\$0[★ ]/);
+  });
+
   it("has no end-to-end response time row", () => {
     const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"), FLOOR);
     expect(rows.map((row) => row.id)).not.toContain("e2e");
@@ -133,6 +158,30 @@ describe("formatCompareTable", () => {
     expect(table).toMatch(/\$\/task\s+│\s*\$0\.28★\s+\$11\s/);
     expect(table).toContain("Kestrel Labs");
     expect(table).toContain("Lumen Forge");
+  });
+
+  it("right-aligns each slug and creator over the right-aligned values", () => {
+    const slugs = ["kestrel-1", "nimbus-omni", "halcyon-pro"];
+    const lines = formatCompareTable(bySlug(...slugs), 120, FLOOR).split("\n");
+    const header = lines[0] ?? "";
+    const row = (label: string): string => lines.find((line) => line.startsWith(label)) ?? "";
+    const columnEnds = slugs.map((slug) => header.indexOf(slug) + slug.length);
+    // Every value ends where its header ends; the next cell is the ★ column.
+    const cells: Array<[string, string[]]> = [
+      ["Creator", ["Kestrel Labs", "Nimbus AI", "Halcyon"]],
+      ["Intel", ["61.2", "74.2", "70.6"]],
+      ["Speed", ["240", "150", "165"]],
+      ["Out $/1M", ["$0.6", "$25", "$12.5"]],
+      ["Release", ["2026-03-02", "2026-03-30", "2026-02-02"]],
+    ];
+    for (const [label, values] of cells) {
+      const line = row(label);
+      values.forEach((value, index) => {
+        const end = columnEnds[index] ?? -1;
+        expect(line.slice(end - value.length, end), `${label} ${slugs[index]}`).toBe(value);
+        expect(line[end - value.length - 1], `${label} ${slugs[index]}`).toBe(" ");
+      });
+    }
   });
 
   it("pages extra columns when they do not fit", () => {

@@ -18,21 +18,22 @@
 17  lumen-forge-x2     Lumen Forge      77.9  74.1   7.08     $11      $60     95  2026-06-11
 18  bramble-3b         Bramble          52.6  40.1      —   $0.12    $0.15    350  2025-09-12
 19  bramble-basic      Bramble            44  38.2      —   $0.16    $0.25    275  2026-01-05
-20  bramble-xl         Bramble          46.7  39.9      —    $4.2     $9.5    160  2024-12-17
-21  halcyon-drift      Halcyon          56.3  45.9      —   $0.43    $0.95    295  2025-11-02
-22  halcyon-max        Halcyon          58.6    52      —    $7.6      $28    130  2025-09-30
-23  halcyon-s          Halcyon          27.6  19.4      —  $0.062    $0.07    460  2025-05-14
-24  kestrel-flash      Kestrel Labs     31.4    24      —  $0.072    $0.08    420  2025-08-30
-25  kestrel-legacy-xl  Kestrel Labs     48.3  40.5      —    $6.7      $22    110  2024-11-11
-26  lumen-lite         Lumen Forge        60  49.5      —    $0.3     $0.5    205  2026-01-27
-27  lumen-sprint       Lumen Forge      38.5  30.1      —   $0.11    $0.18    330  2025-10-19
-28  lumen-titan-2      Lumen Forge      60.4  55.3      —     $10      $50     90  2026-04-28
-29  nimbus-echo        Nimbus AI        51.2  44.6      —    $5.9      $18    125  2025-03-08
-30  nimbus-nano        Nimbus AI        34.9  26.8      —  $0.092    $0.12    380  2025-07-22
-31  quarry-8b          Quarry Systems   57.4    47      —   $0.21    $0.35    285  2025-11-20
-32  quarry-mini        Quarry Systems   40.2  33.5      —   $0.13     $0.2    300  2025-12-01
-33  quarry-pulse       Quarry Systems   59.8  51.7      —   $0.68     $1.6    250  2026-03-07
-34  quarry-titan       Quarry Systems     55  47.8      —    $8.6      $35    105  2025-06-25
+20  bramble-open       Bramble          24.8  17.5      —    free     free    140  2025-04-03
+21  bramble-xl         Bramble          46.7  39.9      —    $4.2     $9.5    160  2024-12-17
+22  halcyon-drift      Halcyon          56.3  45.9      —   $0.43    $0.95    295  2025-11-02
+23  halcyon-max        Halcyon          58.6    52      —    $7.6      $28    130  2025-09-30
+24  halcyon-s          Halcyon          27.6  19.4      —  $0.062    $0.07    460  2025-05-14
+25  kestrel-flash      Kestrel Labs     31.4    24      —  $0.072    $0.08    420  2025-08-30
+26  kestrel-legacy-xl  Kestrel Labs     48.3  40.5      —    $6.7      $22    110  2024-11-11
+27  lumen-lite         Lumen Forge        60  49.5      —    $0.3     $0.5    205  2026-01-27
+28  lumen-sprint       Lumen Forge      38.5  30.1      —   $0.11    $0.18    330  2025-10-19
+29  lumen-titan-2      Lumen Forge      60.4  55.3      —     $10      $50     90  2026-04-28
+30  nimbus-echo        Nimbus AI        51.2  44.6      —    $5.9      $18    125  2025-03-08
+31  nimbus-nano        Nimbus AI        34.9  26.8      —  $0.092    $0.12    380  2025-07-22
+32  quarry-8b          Quarry Systems   57.4    47      —   $0.21    $0.35    285  2025-11-20
+33  quarry-mini        Quarry Systems   40.2  33.5      —   $0.13     $0.2    300  2025-12-01
+34  quarry-pulse       Quarry Systems   59.8  51.7      —   $0.68     $1.6    250  2026-03-07
+35  quarry-titan       Quarry Systems     55  47.8      —    $8.6      $35    105  2025-06-25
 
-34 models · sorted by value (desc) · value = intelligence ÷ $/task, upper half by intelligence
+35 models · sorted by value (desc) · value = intelligence ÷ $/task, upper half by intelligence
 Data: Artificial Analysis — artificialanalysis.ai · Index v5 · synthetic demo data
