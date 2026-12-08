@@ -104,7 +104,8 @@ interface CellState {
   hline: boolean;
   letter: string | null;
   creator: string | null;
-  label: string | null;
+  /** Labels of the points drawn in this cell: one, or several under a shared marker. */
+  labels: string[];
 }
 
 interface CanvasState {
@@ -233,7 +234,7 @@ function blankCanvas(options: ResolvedOptions): CanvasState {
   for (let row = 0; row < options.height; row++) {
     const line: CellState[] = [];
     for (let col = 0; col < options.width; col++) {
-      line.push({ dots: 0, vline: false, hline: false, letter: null, creator: null, label: null });
+      line.push({ dots: 0, vline: false, hline: false, letter: null, creator: null, labels: [] });
     }
     cells.push(line);
   }
@@ -299,9 +300,10 @@ function drawMedianLines(canvas: CanvasState, medianXDot: number | null, medianY
 /** The unique markers, one cell each: A-Z, a-z, 1-9. */
 const MARKERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789";
 /**
- * Shared by every point past the unique markers. A canvas cell and the
- * legend's marker column are one character wide, so "10" would push the rest
- * of its row a cell to the right.
+ * The shared marker: every point past the unique ones, and every point in a
+ * cell that holds more than one. A canvas cell and the legend's marker column
+ * are one character wide, so "10" would push the rest of its row a cell to the
+ * right.
  */
 const OVERFLOW_MARKER = "*";
 
@@ -344,12 +346,24 @@ function placeMarkers(canvas: CanvasState, layout: Layout, points: PlotPoint[]):
       if (cell && cell.letter === null) {
         cell.letter = letter;
         cell.creator = point.creator ?? null;
-        cell.label = point.label;
+        cell.labels = [point.label];
         placed.push({ letter, point, row, col, creator: point.creator ?? null });
         return;
       }
     }
-    placed.push({ letter, point, row: baseRow, col: baseCol, creator: point.creator ?? null });
+    // No free cell on or around the point: it shares its own cell. That cell
+    // and every point in it get the shared marker, so the legend never lists a
+    // marker the canvas does not show.
+    const shared = canvas.cells[baseRow]?.[baseCol];
+    if (!shared) return;
+    const creator = point.creator ?? null;
+    for (const marker of placed) {
+      if (marker.row === baseRow && marker.col === baseCol) marker.letter = OVERFLOW_MARKER;
+    }
+    shared.letter = OVERFLOW_MARKER;
+    if (shared.creator !== creator) shared.creator = null;
+    shared.labels.push(point.label);
+    placed.push({ letter: OVERFLOW_MARKER, point, row: baseRow, col: baseCol, creator });
   });
   return placed;
 }
@@ -369,7 +383,7 @@ function styleMarker(
 
 function renderCell(canvas: CanvasState, cell: CellState, options: ResolvedOptions): string {
   if (cell.letter !== null) {
-    const outstanding = cell.label !== null && options.outstanding.has(cell.label);
+    const outstanding = cell.labels.some((label) => options.outstanding.has(label));
     return styleMarker(cell.letter, cell.creator, outstanding, options);
   }
   if (canvas.braille) {
@@ -738,7 +752,7 @@ export function renderQuadrantDetailed(
   }
   lines.push(bottomBorder(resolved, gutterWidth, xTicks));
   lines.push(xTickLabelLine(resolved, gutterWidth, xTicks).trimEnd());
-  lines.push(statsLine(valid.length, resolved.total ?? points.length, stats, resolved));
+  lines.push(statsLine(placed.length, resolved.total ?? points.length, stats, resolved));
 
   const legendPageSize = Math.max(1, resolved.height - 2);
   const legendSorted = sortLegendMarkers(placed, resolved.legendSort, resolved.legendSortAsc);
@@ -748,7 +762,7 @@ export function renderQuadrantDetailed(
     text: lines.join("\n"),
     stats,
     placed,
-    plotted: valid.length,
+    plotted: placed.length,
     legend: {
       total: legendSorted.length,
       offset: legendOffset,

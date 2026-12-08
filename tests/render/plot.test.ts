@@ -570,6 +570,67 @@ describe("markers", () => {
   });
 });
 
+describe("crowded points", () => {
+  /** Plot and legend agree when every listed marker is on the canvas, in its cell. */
+  function expectEveryMarkerDrawn(
+    result: ReturnType<typeof renderQuadrantDetailed>,
+    width: number,
+    height: number,
+  ): void {
+    const rows = canvasRows(result.text, width, height);
+    for (const marker of result.placed) {
+      expect(rows[marker.row]?.[marker.col], marker.point.label).toBe(marker.letter);
+    }
+  }
+
+  it("draws a point with no free cell nearby as a shared marker on its own cell", () => {
+    // Eleven points on one spot: nine fill the cell and its eight neighbours.
+    const cluster = Array.from({ length: 11 }, (_unused, index) => ({
+      label: `c-${index + 1}`,
+      x: 1,
+      y: 50,
+    }));
+    const points = [{ label: "low", x: 0.1, y: 10 }, ...cluster, { label: "high", x: 10, y: 90 }];
+    const result = renderQuadrantDetailed(points, {
+      width: 40,
+      height: 20,
+      ascii: true,
+      ansi: false,
+    });
+    expectEveryMarkerDrawn(result, 40, 20);
+    // The tenth and eleventh land on the cluster's own cell, which c-1 holds:
+    // the cell turns into "*" and all three are listed under it.
+    const shared = result.placed.filter((marker) => marker.letter === "*");
+    expect(shared.map((marker) => marker.point.label)).toEqual(["c-1", "c-10", "c-11"]);
+    expect(new Set(shared.map((marker) => `${marker.row}:${marker.col}`)).size).toBe(1);
+    for (const label of ["c-1", "c-10", "c-11"]) {
+      expect(result.text).toContain(` * ${label} `);
+    }
+    expect(result.plotted).toBe(13);
+    expect(result.text).toContain("n=13/13  median");
+  });
+
+  it("keeps plot, legend and counts in step on a canvas too small for its points", () => {
+    const info = modelsToPoints(demoModels(), {
+      top: 35,
+      x: "output_price",
+      sortBy: "intelligence",
+    });
+    expect(info.plotted).toBe(34);
+    const result = renderQuadrantDetailed(info.points, {
+      width: 12,
+      height: 3,
+      ascii: true,
+      ansi: false,
+      total: info.total,
+    });
+    expect(result.placed).toHaveLength(info.plotted);
+    expectEveryMarkerDrawn(result, 12, 3);
+    expect(result.placed.some((marker) => marker.letter === "*")).toBe(true);
+    expect(result.text).toContain("n=34/35  median");
+  });
+});
+
 describe("frame and legend header", () => {
   const width = 50;
   const height = 12;
