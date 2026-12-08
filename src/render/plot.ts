@@ -659,9 +659,10 @@ function topBorder(
 
 function bottomBorder(options: ResolvedOptions, gutterWidth: number, xTicks: TickCol[]): string {
   const chars = Array.from({ length: options.width }, () => "─");
+  for (const tick of xTicks) chars[tick.col] = "┴";
+  // The corners stay corners, also under a tick on the first or last column.
   chars[0] = "└";
   chars[options.width - 1] = "┘";
-  for (const tick of xTicks) chars[tick.col] = "┴";
   return `${" ".repeat(gutterWidth)} ${chars.join("")}`;
 }
 

@@ -705,6 +705,39 @@ describe("frame and legend header", () => {
     for (const row of canvasRows(text, width, height)) expect(row).toHaveLength(width);
   });
 
+  it("keeps the bottom corners when an x tick lands on the first or last column", () => {
+    const frameOf = (x: "task_cost" | "output_price", topN: number, plotWidth: number) => {
+      const rendered = renderModelsQuadrant(demoModels(), {
+        x,
+        top: topN,
+        sortBy: "intelligence",
+        width: plotWidth,
+        height: 6,
+        ascii: true,
+        ansi: false,
+      }).text.split("\n");
+      const border = rendered.findIndex((line) => /^\s+[└┴]/.test(line));
+      const at = (rendered.find((line) => line.includes("┌")) ?? "").indexOf("┌");
+      return {
+        border: (rendered[border] ?? "").slice(at, at + plotWidth),
+        labels: (rendered[border + 1] ?? "").slice(at),
+      };
+    };
+    // Here the $5 tick is on column 0: its label starts under the corner.
+    const onCorner = frameOf("output_price", 10, 40);
+    expect(onCorner.labels).toMatch(/^\$5 /);
+    expect(onCorner.border).toMatch(/^└[─┴]*┘$/);
+    for (const x of ["task_cost", "output_price"] as const) {
+      for (const topN of [5, 10, 25, 35]) {
+        for (let plotWidth = 20; plotWidth <= 72; plotWidth += 2) {
+          expect(frameOf(x, topN, plotWidth).border, `${x} top ${topN} width ${plotWidth}`).toMatch(
+            /^└[─┴]*┘$/,
+          );
+        }
+      }
+    }
+  });
+
   it("lines the legend header up with the legend columns", () => {
     const header = top.slice(start + width);
     const row = (lines[lines.indexOf(top) + 1] ?? "").slice(start + width);
