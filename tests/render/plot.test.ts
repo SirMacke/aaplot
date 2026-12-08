@@ -505,6 +505,41 @@ describe("corner labels", () => {
     expect(rows[0]).toMatch(/^ {2}cheap \+ strong +\| +J +$/);
   });
 
+  it("leaves the labels out of a row the horizontal median line runs through", () => {
+    // Five of six points share the top (or bottom) y, so the median is that y
+    // and the line falls in the first (or last) canvas row.
+    const spread = [0.1, 0.3, 1, 3, 10];
+    const top = [
+      ...spread.map((x, index) => ({ label: `top-${index}`, x, y: 10 })),
+      { label: "low", x: 1, y: 1 },
+    ];
+    const bottom = [
+      ...spread.map((x, index) => ({ label: `bottom-${index}`, x, y: 10 })),
+      { label: "high", x: 1, y: 90 },
+    ];
+    const labels = ["upper left", "upper right", "lower left", "lower right"] as const;
+    for (const ascii of [true, false]) {
+      for (const [points, lineRow, labelRow, gone, kept] of [
+        [top, 0, 7, ["upper left", "upper right"], ["lower left", "lower right"]],
+        [bottom, 7, 0, ["lower left", "lower right"], ["upper left", "upper right"]],
+      ] as const) {
+        const text = renderQuadrant([...points], {
+          width: 60,
+          height: 8,
+          ascii,
+          ansi: false,
+          cornerLabels: labels,
+        });
+        const rows = canvasRows(text, 60, 8);
+        const tag = `${ascii ? "ascii" : "braille"} line in row ${lineRow}`;
+        // The line's row holds the line and markers, nothing else.
+        expect(rows[lineRow], tag).toMatch(ascii ? /^[-+A-Z]+$/ : /^[⠁-⣿A-Z]+$/);
+        for (const label of gone) expect(text, tag).not.toContain(label);
+        for (const label of kept) expect(rows[labelRow], tag).toContain(label);
+      }
+    }
+  });
+
   it("writes a label whole or not at all, however long the labels are", () => {
     // The pre-v5 labels were up to 21 characters: at 40-44 cells the right
     // one started inside the left one and overwrote its tail.

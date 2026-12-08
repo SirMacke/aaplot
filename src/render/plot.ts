@@ -431,7 +431,9 @@ function writeLabel(
  * label names the quadrant on its side of the vertical median line, so it
  * stays on that side; it may end right at the line. A label that would touch a
  * marker slides toward the line, and is left out when no span is free: it
- * never covers a marker, the line or the other label.
+ * never covers a marker, either median line or the other label. The caller
+ * skips a row the horizontal median line runs through, where every cell is
+ * part of the line.
  */
 function applyCornerLabels(
   cells: string[],
@@ -733,6 +735,12 @@ export function renderQuadrantDetailed(
       : layout.canvas.braille
         ? Math.floor(layout.medianXDot / 2)
         : layout.medianXDot;
+  const medianRow =
+    layout.medianYDotTop === null
+      ? null
+      : layout.canvas.braille
+        ? Math.floor(layout.medianYDotTop / 4)
+        : layout.medianYDotTop;
   const canvasRows = layout.canvas.cells.map((row) =>
     row.map((cell) => renderCell(layout.canvas, cell, resolved)),
   );
@@ -740,7 +748,7 @@ export function renderQuadrantDetailed(
   lines.push(topBorder(resolved, gutterWidth, legendHeader(resolved)));
   for (let row = 0; row < resolved.height; row++) {
     const cells = canvasRows[row] ?? [];
-    if (cornerRows.has(row) && !resolved.colorize) {
+    if (cornerRows.has(row) && row !== medianRow && !resolved.colorize) {
       const cellRow = layout.canvas.cells[row] ?? [];
       applyCornerLabels(cells, cellRow, resolved.width, row === 0, medianCol, resolved);
     }
