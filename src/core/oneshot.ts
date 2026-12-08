@@ -289,6 +289,8 @@ export function formatPlotText(
     ansi: options.color,
     width: options.width,
     height: plotHeight(options, info.plotted),
+    // Piped or printed output cannot scroll: every plotted point gets its row.
+    fullLegend: true,
   });
   return `${text}\n★ marks outstanding models (cost-band leaders and the Pareto frontier)\n${footer(meta)}\n`;
 }

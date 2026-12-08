@@ -255,6 +255,30 @@ describe("aaplot plot", () => {
     expect(formatPlotText(demoModels(), META, PLOT_OPTIONS)).not.toContain("more");
   });
 
+  it("prints every plotted point's legend row when --height is shorter than the legend", () => {
+    const options = { ...PLOT_OPTIONS, ascii: true, top: 14, height: 4, width: 44 };
+    const text = formatPlotText(demoModels(), META, options);
+    const parsed = JSON.parse(formatPlotJson(demoModels(), META, options)) as {
+      points: Array<{ slug: string }>;
+    };
+    expect(parsed.points).toHaveLength(14);
+    expect(text).not.toContain("more");
+    const lines = text.split("\n");
+    const top = lines.findIndex((line) => line.includes("┌"));
+    const stats = lines.findIndex((line) => line.startsWith("n=14/35"));
+    const legendCol = (lines[top] ?? "").indexOf(" # model");
+    // One row per point, in the legend's column, between the header and the stats line.
+    const legend = lines.slice(top + 1, stats).map((line) => line.slice(legendCol));
+    expect(legend.filter((row) => /^[★ ][A-N] /.test(row))).toHaveLength(14);
+    for (const point of parsed.points) {
+      expect(legend.some((row) => row.slice(3).startsWith(`${point.slug} `)), point.slug).toBe(true);
+    }
+    // The canvas keeps its four rows: the legend runs on beside and below the frame.
+    const bottom = lines.findIndex((line, index) => index > top && /^\s+[└┴]/.test(line));
+    expect(bottom - top - 1).toBe(4);
+    expect(lines[bottom]?.slice(legendCol)).toMatch(/^[★ ]E /);
+  });
+
   it("honours axes and --top in JSON", () => {
     const parsed = JSON.parse(
       formatPlotJson(demoModels(), META, {
@@ -318,7 +342,7 @@ function checkPipedPlot(text: string, height: number | null): void {
   );
   // An x tick may sit on either end of the bottom border, so its corners can be ┴.
   expect(lines[bottom]!.slice(0, start).trim()).toBe("");
-  expect(lines[bottom]!.slice(start)).toMatch(/^[└┴][─┴]*[┘┴]$/);
+  expect(lines[bottom]!.slice(start, start + SWEEP_WIDTH)).toMatch(/^[└┴][─┴]*[┘┴]$/);
 
   const rows = lines.slice(top + 1, bottom);
   if (height !== null) expect(rows).toHaveLength(height);
@@ -330,19 +354,23 @@ function checkPipedPlot(text: string, height: number | null): void {
     const canvas = row.slice(start, start + SWEEP_WIDTH);
     expect(canvas).not.toContain("★");
     canvasLetters.push(...(canvas.match(/[A-Z]/g) ?? []));
+  }
+  // The legend runs beside the canvas and, when it is longer, on past the
+  // frame down to the stats line.
+  const stats = lines.findIndex((line) => line.startsWith("n="));
+  for (const row of lines.slice(top + 1, stats)) {
     const rest = row.slice(start + SWEEP_WIDTH);
     if (rest.trim() === "") continue;
     // The legend starts in the same column on every row: nothing shifted it.
     expect(rest.slice(0, LEGEND_GAP_WIDTH)).toBe(" ".repeat(LEGEND_GAP_WIDTH));
-    const legend = row.slice(legendCol);
-    if (legend.startsWith("… ")) continue; // "… ↓n more" paging hint
-    const entry = /^[★ ]([A-Z]) /.exec(legend);
+    const entry = /^[★ ]([A-Z]) /.exec(row.slice(legendCol));
     expect(entry, row).not.toBeNull();
     legendLetters.push(entry![1]!);
   }
   expect(new Set(canvasLetters).size).toBe(canvasLetters.length);
   expect(canvasLetters).toHaveLength(plotted);
-  for (const letter of legendLetters) expect(canvasLetters).toContain(letter);
+  // Every plotted point has its legend row: nothing is paged away.
+  expect([...legendLetters].sort()).toEqual([...canvasLetters].sort());
 }
 
 describe("aaplot plot piped output", () => {

@@ -168,6 +168,21 @@ describe("renderModelsQuadrant", () => {
     expect(scrolled.text).toContain("↑5 · ↓10 more");
   });
 
+  it("pages the legend by default and prints all of it with fullLegend", () => {
+    const options = { top: 25, width: 40, height: 12, ascii: true, ansi: false };
+    const paged = renderModelsQuadrant(demoModels(), options).text;
+    expect(paged).toContain("… ↓15 more");
+    const full = renderModelsQuadrant(demoModels(), { ...options, fullLegend: true }).text;
+    expect(full).not.toContain("more");
+    const lines = full.split("\n");
+    const legendCol = (lines.find((line) => line.includes("┌")) ?? "").indexOf(" # model");
+    const rows = lines.filter((line) => /^[★ ][A-Y] /.test(line.slice(legendCol)));
+    expect(rows).toHaveLength(25);
+    // The canvas is the same; only the legend grows.
+    expect(canvasRows(full, 40, 12)).toEqual(canvasRows(paged, 40, 12));
+    expect(lines.at(-1)).toMatch(/^n=25\/35 /);
+  });
+
   it("highlights outstanding models in the legend", () => {
     const { text } = renderModelsQuadrant(demoModels(), {
       top: 10,

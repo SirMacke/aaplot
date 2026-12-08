@@ -68,6 +68,13 @@ export interface QuadrantPlotOptions {
   legendOffset?: number;
   legendSort?: LegendSortField;
   legendSortAsc?: boolean;
+  /**
+   * Print a legend row for every point instead of one page of `height - 2`
+   * rows. Rows past the canvas run on in the legend's column, beside the
+   * bottom border and the tick labels and then on lines of their own. For
+   * output that cannot scroll; `legendOffset` is ignored.
+   */
+  fullLegend?: boolean;
 }
 
 interface ResolvedOptions {
@@ -89,6 +96,7 @@ interface ResolvedOptions {
   legendOffset: number;
   legendSort: LegendSortField;
   legendSortAsc: boolean;
+  fullLegend: boolean;
 }
 
 const DEFAULT_CORNER_LABELS: readonly [string, string, string, string] = [
@@ -174,6 +182,7 @@ function resolveOptions(options: QuadrantPlotOptions): ResolvedOptions {
     legendOffset: Math.max(0, options.legendOffset ?? 0),
     legendSort: options.legendSort ?? "y",
     legendSortAsc: options.legendSortAsc ?? false,
+    fullLegend: options.fullLegend ?? false,
   };
 }
 
@@ -614,6 +623,9 @@ function legendLinesFor(placed: PlacedMarker[], options: ResolvedOptions): strin
   const limit = options.height;
   const pageSize = Math.max(1, limit - 2);
   const sorted = sortLegendMarkers(placed, options.legendSort, options.legendSortAsc);
+  if (options.fullLegend) {
+    return sorted.map((marker) => legendLine(marker, options, modelWidth));
+  }
   const offset = clampLegendOffset(options.legendOffset, sorted.length, pageSize);
   const page = sorted.slice(offset, offset + pageSize);
   page.forEach((marker) => {
@@ -758,8 +770,18 @@ export function renderQuadrantDetailed(
     const line = `${gutter} ${cells.join("")}${legend.length > 0 ? `${LEGEND_GAP}${legend}` : ""}`;
     lines.push(line.trimEnd());
   }
-  lines.push(bottomBorder(resolved, gutterWidth, xTicks));
-  lines.push(xTickLabelLine(resolved, gutterWidth, xTicks).trimEnd());
+  // A full legend longer than the canvas runs on in its own column: beside
+  // the bottom border and the tick labels, then on lines of their own.
+  const legendCol = gutterWidth + 1 + resolved.width + LEGEND_GAP.length;
+  const besideLegend = (line: string, index: number): string => {
+    const legend = resolved.fullLegend ? (legendLines[index] ?? "") : "";
+    return legend.length > 0 ? `${line.padEnd(legendCol)}${legend}` : line.trimEnd();
+  };
+  lines.push(besideLegend(bottomBorder(resolved, gutterWidth, xTicks), resolved.height));
+  lines.push(besideLegend(xTickLabelLine(resolved, gutterWidth, xTicks), resolved.height + 1));
+  for (let index = resolved.height + 2; index < legendLines.length; index++) {
+    lines.push(besideLegend("", index));
+  }
   lines.push(statsLine(placed.length, resolved.total ?? points.length, stats, resolved));
 
   const legendPageSize = Math.max(1, resolved.height - 2);
@@ -811,6 +833,8 @@ export interface ModelsPlotOptions {
   legendOffset?: number;
   legendSort?: LegendSortField;
   legendSortAsc?: boolean;
+  /** A legend row for every plotted point; see `QuadrantPlotOptions.fullLegend`. */
+  fullLegend?: boolean;
 }
 
 export interface ModelPointInfo {
@@ -976,6 +1000,7 @@ export function renderModelsQuadrant(
     ...(options.legendOffset !== undefined ? { legendOffset: options.legendOffset } : {}),
     ...(options.legendSort !== undefined ? { legendSort: options.legendSort } : {}),
     ...(options.legendSortAsc !== undefined ? { legendSortAsc: options.legendSortAsc } : {}),
+    ...(options.fullLegend !== undefined ? { fullLegend: options.fullLegend } : {}),
   });
   return { text: result.text, legend: result.legend };
 }
