@@ -14,4 +14,5 @@ Adapt to Artificial Analysis' Intelligence Index v5. The Coding and Agentic inde
 - **JSON.** Model records carry `intelligence_index`, `engineering_index`, `finance_and_accounting_index`, `legal_index`, `healthcare_and_medical_index`, `strategy_and_ops_index`, `economics_index`, `value`, `cost_per_task` and `index_run_cost` (the whole run). There is no `coding_index` or `agentic_index`. `value` is `null` below the floor. Compare metrics are `intel`, `engineering`, `finance`, `legal`, `healthcare`, `strategy`, `economics`, `speed`, `ttft`, `value`, `task_cost`, `input_price`, `output_price`, `release`. Plot JSON reports `"x": "task_cost"`.
 - **Compare.** An unknown slug still exits 1, and now suggests up to three close slugs: `unknown model slug: claude-opus (did you mean claude-opus-5, …?)`.
 - Plot presets saved by 0.0.3 keep working: a `coding` Y axis loads as engineering, `agentic` as intelligence, and an index-run cost X axis as cost per task.
+- Sorting by cost now puts the cheapest model first by default, matching its "lowest $/task" label.
 - `--demo` data is synthetic Index v5 data.
