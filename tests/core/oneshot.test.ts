@@ -187,6 +187,35 @@ describe("aaplot plot", () => {
     golden("plot.json", formatPlotJson(demoModels(), META, PLOT_OPTIONS));
   });
 
+  it("prints plotted/total in the stats line, the same counts as the JSON", () => {
+    const cases: PlotOutputOptions[] = [
+      PLOT_OPTIONS,
+      { ...PLOT_OPTIONS, top: 10 },
+      { ...PLOT_OPTIONS, filters: { ...initialFilters, creator: "kestrel" } },
+      // The free model has no place on a log price axis: 34 of 35 are plotted.
+      { ...PLOT_OPTIONS, x: "output_price", top: 40 },
+    ];
+    const counts = cases.map((options) => {
+      const parsed = JSON.parse(formatPlotJson(demoModels(), META, options)) as {
+        total: number;
+        plotted: number;
+        omitted: number;
+        points: unknown[];
+      };
+      expect(parsed.points).toHaveLength(parsed.plotted);
+      expect(formatPlotText(demoModels(), META, options)).toContain(
+        `n=${parsed.plotted}/${parsed.total}  median`,
+      );
+      return [parsed.plotted, parsed.total, parsed.omitted];
+    });
+    expect(counts).toEqual([
+      [25, 35, 1],
+      [10, 35, 1],
+      [6, 6, 0],
+      [34, 35, 1],
+    ]);
+  });
+
   it("emits no ANSI escapes unless color is on", () => {
     const plain = formatPlotText(demoModels(), META, PLOT_OPTIONS);
     expect(plain).not.toContain("\u001b[");

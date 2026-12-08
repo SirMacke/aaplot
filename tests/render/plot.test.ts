@@ -78,6 +78,17 @@ describe("renderModelsQuadrant", () => {
     expect(text).toContain("median cost per task (USD):");
   });
 
+  it("counts the models it was given as the total in the stats line", () => {
+    const models = demoModels();
+    const top = renderModelsQuadrant(models, { top: 25, sortBy: "intelligence" });
+    expect(top.text).toContain("n=25/35  median");
+    const pinned = renderModelsQuadrant(models, {
+      pinSlugs: ["kestrel-1", "halcyon-s"],
+      pinFill: false,
+    });
+    expect(pinned.text).toContain("n=2/35  median");
+  });
+
   it("supports the speed y-axis", () => {
     const { text } = renderModelsQuadrant(demoModels(), { y: "speed", top: 10, width: 40, height: 12 });
     expect(text).toContain("speed (tok/s)");
@@ -287,6 +298,18 @@ describe("renderQuadrant", () => {
     const result = renderQuadrantDetailed(points, { width: 50, height: 16 });
     expect(result.placed).toHaveLength(12);
     expect(result.plotted).toBe(12);
+  });
+
+  it("prints n=plotted/total, with total defaulting to the points given", () => {
+    const points = [
+      { label: "a", x: 1, y: 10 },
+      { label: "b", x: 2, y: 20 },
+      { label: "c", x: 4, y: 30 },
+    ];
+    expect(renderQuadrant(points)).toContain("n=3/3  median");
+    expect(renderQuadrant(points, { total: 12 })).toContain("n=3/12  median");
+    // A point that cannot be placed (x of 0 on a log axis) is not counted as plotted.
+    expect(renderQuadrant([...points, { label: "d", x: 0, y: 5 }])).toContain("n=3/4  median");
   });
 
   it("returns a placeholder when nothing is plottable", () => {

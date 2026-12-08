@@ -60,6 +60,11 @@ export interface QuadrantPlotOptions {
    */
   ansi?: boolean;
   outstanding?: ReadonlySet<string>;
+  /**
+   * Size of the set the points were picked from, for the stats line's
+   * `n=plotted/total`. Defaults to the number of points given.
+   */
+  total?: number;
   legendOffset?: number;
   legendSort?: LegendSortField;
   legendSortAsc?: boolean;
@@ -80,6 +85,7 @@ interface ResolvedOptions {
   colorize: boolean;
   ansi: boolean;
   outstanding: ReadonlySet<string>;
+  total: number | null;
   legendOffset: number;
   legendSort: LegendSortField;
   legendSortAsc: boolean;
@@ -163,6 +169,7 @@ function resolveOptions(options: QuadrantPlotOptions): ResolvedOptions {
     colorize: (options.colorize ?? false) && (options.ansi ?? true),
     ansi: options.ansi ?? true,
     outstanding: options.outstanding ?? new Set(),
+    total: options.total ?? null,
     legendOffset: Math.max(0, options.legendOffset ?? 0),
     legendSort: options.legendSort ?? "y",
     legendSortAsc: options.legendSortAsc ?? false,
@@ -725,7 +732,7 @@ export function renderQuadrantDetailed(
   }
   lines.push(bottomBorder(resolved, gutterWidth, xTicks));
   lines.push(xTickLabelLine(resolved, gutterWidth, xTicks).trimEnd());
-  lines.push(statsLine(valid.length, points.length, stats, resolved));
+  lines.push(statsLine(valid.length, resolved.total ?? points.length, stats, resolved));
 
   const legendPageSize = Math.max(1, resolved.height - 2);
   const legendSorted = sortLegendMarkers(placed, resolved.legendSort, resolved.legendSortAsc);
@@ -855,7 +862,9 @@ export function modelsToPoints(models: FreeModel[], options: ModelsPlotOptions =
         candidate.x !== null &&
         candidate.y !== null &&
         Number.isFinite(candidate.x) &&
-        Number.isFinite(candidate.y),
+        Number.isFinite(candidate.y) &&
+        // A $0 price (a free model) has no place on a log axis.
+        (!logX || candidate.x > 0),
     );
   const omitted = models.length - candidates.length;
 
@@ -934,6 +943,7 @@ export function renderModelsQuadrant(
     ...(options.ansi !== undefined ? { ansi: options.ansi } : {}),
     cornerLabels: info.cornerLabels,
     outstanding: info.outstanding,
+    total: info.total,
     xFormat: formatPlotX,
     ...(options.legendOffset !== undefined ? { legendOffset: options.legendOffset } : {}),
     ...(options.legendSort !== undefined ? { legendSort: options.legendSort } : {}),

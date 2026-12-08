@@ -112,7 +112,7 @@ describe("PlotPinStore", () => {
           ...(preset.y !== undefined ? { y: preset.y } : {}),
           ...(preset.x !== undefined ? { x: preset.x } : {}),
         });
-        expect(text).toContain("n=2/2");
+        expect(text).toContain("n=2/35");
       }
     } finally {
       await rm(dir, { recursive: true, force: true });

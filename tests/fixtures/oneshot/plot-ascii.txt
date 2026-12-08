@@ -30,6 +30,6 @@ Intelligence Index vs cost per task (USD) (log)
         cheap + weaker                    |      pricey + weaker
       └───────┴──────────┴────────┴───────┴──────────┴────────┴──┘
             $0.2       $0.5      $1      $2         $5       $10
-n=25/25  median cost per task (USD): $1.9  median Intelligence Index: 64.7  ★ 15 outstanding
+n=25/35  median cost per task (USD): $1.9  median Intelligence Index: 64.7  ★ 15 outstanding
 ★ marks outstanding models (cost-band leaders and the Pareto frontier)
 Data: Artificial Analysis — artificialanalysis.ai · Index v5 · synthetic demo data
