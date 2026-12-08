@@ -310,7 +310,8 @@ function checkPipedPlot(text: string, height: number | null): void {
   expect(top).toBeGreaterThan(-1);
   const start = lines[top]!.indexOf("┌");
   expect(lines[top]!.slice(start)).toMatch(
-    new RegExp(`^┌─{${SWEEP_WIDTH}}┐( {${LEGEND_GAP_WIDTH}}# |$)`),
+    // Corners included, the border is as wide as the canvas; "#" heads the marker column.
+    new RegExp(`^┌─{${SWEEP_WIDTH - 2}}┐( {${LEGEND_GAP_WIDTH + 1}}# |$)`),
   );
   // An x tick may sit on either end of the bottom border, so its corners can be ┴.
   expect(lines[bottom]!.slice(0, start).trim()).toBe("");

@@ -544,7 +544,8 @@ function legendHeader(options: ResolvedOptions): string {
   );
   const xCol = formatLegendHeaderCol("x", "x", options.legendSort, options.legendSortAsc, LEGEND_X_WIDTH, false, options.ansi);
   const yCol = formatLegendHeaderCol("y", "y", options.legendSort, options.legendSortAsc, LEGEND_Y_WIDTH, false, options.ansi);
-  return `# ${modelCol}${xCol} ${yCol}`;
+  // Same columns as a legend line: star, marker, blank, model, x, y.
+  return ` # ${modelCol}${xCol} ${yCol}`;
 }
 
 function legendLine(marker: PlacedMarker, options: ResolvedOptions, modelWidth: number): string {
@@ -619,7 +620,12 @@ function topBorder(
   gutterWidth: number,
   legendHeaderText: string,
 ): string {
-  const border = `┌${"─".repeat(options.width)}┐`;
+  // The canvas rows have no side borders, so the corners sit over its first
+  // and last cell, as the bottom border's do.
+  const chars = Array.from({ length: options.width }, () => "─");
+  chars[0] = "┌";
+  chars[options.width - 1] = "┐";
+  const border = chars.join("");
   return `${" ".repeat(gutterWidth)} ${border}${legendHeaderText.length > 0 ? `${LEGEND_GAP}${legendHeaderText}` : ""}`;
 }
 

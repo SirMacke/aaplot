@@ -569,3 +569,40 @@ describe("markers", () => {
     for (const legend of legendRows) expect(legend).toMatch(/^ {4}[★ ]\S model-\d+ /);
   });
 });
+
+describe("frame and legend header", () => {
+  const width = 50;
+  const height = 12;
+  const { text } = renderModelsQuadrant(demoModels(), {
+    top: 10,
+    sortBy: "intelligence",
+    width,
+    height,
+    ascii: true,
+    ansi: false,
+  });
+  const lines = text.split("\n");
+  const top = lines.find((line) => line.includes("┌")) ?? "";
+  const bottom = lines.find((line) => line.includes("└")) ?? "";
+  const start = top.indexOf("┌");
+
+  it("draws the top border as wide as the canvas and the bottom border", () => {
+    expect(top.indexOf("┐") - start + 1).toBe(width);
+    expect(bottom.indexOf("└")).toBe(start);
+    expect(bottom.indexOf("┘")).toBe(top.indexOf("┐"));
+    for (const row of canvasRows(text, width, height)) expect(row).toHaveLength(width);
+  });
+
+  it("lines the legend header up with the legend columns", () => {
+    const header = top.slice(start + width);
+    const row = (lines[lines.indexOf(top) + 1] ?? "").slice(start + width);
+    // Four blanks, then: star or blank, marker, blank, model, x, y.
+    expect(row).toMatch(/^ {4}★A lumen-forge-x2 +\$11 +77\.9$/);
+    expect(header.indexOf("#")).toBe(row.indexOf("A"));
+    expect(header.indexOf("model")).toBe(row.indexOf("lumen-forge-x2"));
+    expect(header.indexOf("x") + 1).toBe(row.indexOf("$11") + 3);
+    // The sort arrow is part of the right-aligned header text.
+    expect(header.endsWith("y↓")).toBe(true);
+    expect(header).toHaveLength(row.length);
+  });
+});

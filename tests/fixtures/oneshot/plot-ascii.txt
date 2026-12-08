@@ -1,6 +1,6 @@
 Intelligence Index vs cost per task (USD) (log)
 
-      ┌────────────────────────────────────────────────────────────┐    # model                x     y↓
+      ┌──────────────────────────────────────────────────────────┐     # model                x     y↓
         cheap + smart                     |       pricey + smart      ★A lumen-forge-x2     $11   77.9
                                           |                    A      ★B quarry-frontier   $9.3   76.5
                                           |                  B        ★C nimbus-omni       $6.3   74.2
