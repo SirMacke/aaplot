@@ -134,7 +134,7 @@ describe("aaplot models", () => {
         ) as { models: Array<{ cost_per_task: number }> }
       ).models.map((model) => model.cost_per_task);
     const capped = costs({ ...initialFilters, maxCost: 0.1 });
-    expect(capped).toEqual([0.092, 0.072, 0.062]);
+    expect(capped).toEqual([0.062, 0.072, 0.092]);
     // Median demo cost per task is $1.45: 17 of 34 models sit at or below it.
     const cheap = costs({ ...initialFilters, cheap: true });
     expect(cheap).toHaveLength(17);

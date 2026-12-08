@@ -186,7 +186,9 @@ export function sortModels(
   ascending = false,
   floor: number | null = valueFloor(models),
 ): FreeModel[] {
-  const direction = ascending ? 1 : -1;
+  // The default (descending) order is best first; for cost, best is cheapest.
+  const bestFirst = field === "cost" ? 1 : -1;
+  const direction = ascending ? -bestFirst : bestFirst;
   return [...models].sort((left, right) => {
     const leftKey = sortKey(left, field, floor);
     const rightKey = sortKey(right, field, floor);

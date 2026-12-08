@@ -254,7 +254,7 @@ export function formatModelsText(
     header,
     ...body,
     "",
-    `${rows.length} models · sorted by ${options.sort} (desc) · ${VALUE_DEFINITION}`,
+    `${rows.length} models · sorted by ${options.sort} (${options.sort === "cost" ? "cheapest first" : "desc"}) · ${VALUE_DEFINITION}`,
     footer(meta),
     "",
   ].join("\n");

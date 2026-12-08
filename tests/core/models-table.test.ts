@@ -137,8 +137,8 @@ describe("sortModels", () => {
 
   it("sorts by the engineering index and by cost per task", () => {
     expect(sortModels(demoModels(), "eng", false)[0]?.slug).toBe("lumen-forge-x2");
-    expect(sortModels(demoModels(), "cost", true)[0]?.slug).toBe("halcyon-s");
-    expect(sortModels(demoModels(), "cost", false)[0]?.slug).toBe("lumen-forge-x2");
+    expect(sortModels(demoModels(), "cost", true)[0]?.slug).toBe("lumen-forge-x2");
+    expect(sortModels(demoModels(), "cost", false)[0]?.slug).toBe("halcyon-s");
   });
 
   it("sorts by release date ascending", () => {
