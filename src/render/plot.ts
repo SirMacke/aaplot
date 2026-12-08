@@ -382,7 +382,8 @@ function writeAt(chars: string[], start: number, text: string): void {
  * Writes the label `chars` over a row of rendered cells at `start`. Each entry of `cells`
  * is one visible column (a marker may carry its own ANSI codes), so the
  * overwrite never splits an escape sequence. Returns false, writing nothing,
- * when the span is out of range or would hide a marker.
+ * when the span is out of range, would hide a marker, or would end flush
+ * against one: the cell on either side of the label must be free too.
  */
 function writeLabel(
   cells: string[],
@@ -392,7 +393,7 @@ function writeLabel(
 ): boolean {
   const end = start + chars.length;
   if (start < 0 || end > cells.length) return false;
-  for (let col = start; col < end; col++) {
+  for (let col = start - 1; col <= end; col++) {
     if (row[col]?.letter != null) return false;
   }
   chars.forEach((char, index) => {
@@ -402,33 +403,30 @@ function writeLabel(
 }
 
 /**
- * Corner labels are decoration; markers are data. A label that would cover a
- * marker slides toward the centre, staying in its half of the row, and is left
- * out if no free span is found.
+ * Corner labels are decoration; markers and the median line are data. Each
+ * label names the quadrant on its side of the vertical median line, so it
+ * stays on that side with one blank cell before the line. A label that would
+ * touch a marker slides toward the line, and is left out when no span is free:
+ * it never covers a marker, the line or the other label.
  */
 function applyCornerLabels(
   cells: string[],
   row: readonly CellState[],
   canvasWidth: number,
   topRow: boolean,
+  medianCol: number | null,
   options: ResolvedOptions,
 ): void {
   if (canvasWidth < 40) return;
   const [tl, tr, bl, br] = options.cornerLabels;
   const left = [...(topRow ? tl : bl)];
   const right = [...(topRow ? tr : br)];
-  const half = Math.floor(canvasWidth / 2);
-  const leftStart = CORNER_GAP;
-  if (!writeLabel(cells, row, leftStart, left)) {
-    for (let start = leftStart + 1; start + left.length <= half; start++) {
-      if (writeLabel(cells, row, start, left)) break;
-    }
+  const divider = medianCol ?? Math.floor(canvasWidth / 2);
+  for (let start = CORNER_GAP; start + left.length < divider; start++) {
+    if (writeLabel(cells, row, start, left)) break;
   }
-  const rightStart = canvasWidth - right.length - CORNER_GAP;
-  if (!writeLabel(cells, row, rightStart, right)) {
-    for (let start = rightStart - 1; start >= half; start--) {
-      if (writeLabel(cells, row, start, right)) break;
-    }
+  for (let start = canvasWidth - right.length - CORNER_GAP; start > divider + 1; start--) {
+    if (writeLabel(cells, row, start, right)) break;
   }
 }
 
@@ -699,6 +697,12 @@ export function renderQuadrantDetailed(
   const gutterWidth = gutterWidthFor(yTicks.map((tick) => tick.label));
   const legendLines = legendLinesFor(placed, resolved);
   const cornerRows = new Set([0, resolved.height - 1]);
+  const medianCol =
+    layout.medianXDot === null
+      ? null
+      : layout.canvas.braille
+        ? Math.floor(layout.medianXDot / 2)
+        : layout.medianXDot;
   const canvasRows = layout.canvas.cells.map((row) =>
     row.map((cell) => renderCell(layout.canvas, cell, resolved)),
   );
@@ -708,7 +712,7 @@ export function renderQuadrantDetailed(
     const cells = canvasRows[row] ?? [];
     if (cornerRows.has(row) && !resolved.colorize) {
       const cellRow = layout.canvas.cells[row] ?? [];
-      applyCornerLabels(cells, cellRow, resolved.width, row === 0, resolved);
+      applyCornerLabels(cells, cellRow, resolved.width, row === 0, medianCol, resolved);
     }
     const tick = yTicks.find((entry) => entry.row === row);
     const gutter = (tick?.label ?? "").padStart(gutterWidth);

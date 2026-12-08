@@ -70,7 +70,7 @@ describe("renderModelsQuadrant", () => {
   });
 
   it("renders corner labels and a stats line", () => {
-    const { text } = renderModelsQuadrant(demoModels(), { top: 10, width: 50, height: 14 });
+    const { text } = renderModelsQuadrant(demoModels(), { top: 10, width: 60, height: 14 });
     expect(text).toContain("cheap + smart");
     expect(text).toContain("pricey + smart");
     expect(text).toContain("cheap + weaker");
@@ -85,13 +85,12 @@ describe("renderModelsQuadrant", () => {
   });
 
   it("supports the engineering y-axis", () => {
-    const options = { y: "engineering", top: 10, width: 40, height: 12 } as const;
+    const options = { y: "engineering", top: 10, width: 60, height: 12 } as const;
     const { text } = renderModelsQuadrant(demoModels(), options);
     expect(text).toContain("Engineering Index vs cost per task (USD)");
     expect(text).toContain("median Engineering Index: 59.5");
     expect(text).toContain("cheap + strong");
     expect(text).toContain("pricey + strong");
-    // Both labels of a row fit side by side on the narrowest canvas (40 cells).
     const corners = modelsToPoints(demoModels(), options).cornerLabels;
     expect(corners).toEqual([
       "cheap + strong",
@@ -292,5 +291,191 @@ describe("renderQuadrant", () => {
 
   it("returns a placeholder when nothing is plottable", () => {
     expect(renderQuadrant([], {})).toBe("(no plottable points)");
+  });
+});
+
+/** The canvas of a rendered plot: one string of `width` cells per row. */
+function canvasRows(text: string, width: number, height: number): string[] {
+  const lines = text.split("\n");
+  const top = lines.findIndex((line) => line.includes("┌"));
+  // Rows have no side borders: cell 0 sits under the top border's corner.
+  const start = (lines[top] ?? "").indexOf("┌");
+  return lines
+    .slice(top + 1, top + 1 + height)
+    .map((line) => line.slice(start, start + width).padEnd(width));
+}
+
+function isMedianLineCell(char: string): boolean {
+  if (char === "|" || char === "+") return true;
+  const dots = char.charCodeAt(0) - 0x2800;
+  if (dots < 0 || dots > 0xff) return false;
+  return (dots & 0x47) === 0x47 || (dots & 0xb8) === 0xb8;
+}
+
+/** Column of the vertical median line: the one most rows draw it in. */
+function medianColumn(rows: string[], width: number): number {
+  let best = 0;
+  let bestCount = -1;
+  for (let col = 0; col < width; col++) {
+    const count = rows.slice(1, -1).filter((row) => isMedianLineCell(row[col] ?? " ")).length;
+    if (count > bestCount) {
+      best = col;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+interface CornerLabelProblems {
+  nearMarker: string[];
+  wrongSide: string[];
+  hiddenMedian: string[];
+}
+
+/** Checks the top and bottom canvas rows of one render against the corner-label rules. */
+function cornerLabelProblems(
+  points: Parameters<typeof renderQuadrantDetailed>[0],
+  options: NonNullable<Parameters<typeof renderQuadrantDetailed>[1]> & {
+    width: number;
+    height: number;
+    cornerLabels: readonly [string, string, string, string];
+  },
+  tag: string,
+): CornerLabelProblems {
+  const problems: CornerLabelProblems = { nearMarker: [], wrongSide: [], hiddenMedian: [] };
+  const result = renderQuadrantDetailed(points, { ...options, ansi: false });
+  const rows = canvasRows(result.text, options.width, options.height);
+  const medianCol = medianColumn(rows, options.width);
+  const [tl, tr, bl, br] = options.cornerLabels;
+  for (const [rowIndex, left, right] of [
+    [0, tl, tr],
+    [options.height - 1, bl, br],
+  ] as const) {
+    const row = rows[rowIndex] ?? "";
+    const markerCols = new Set(
+      result.placed.filter((marker) => marker.row === rowIndex).map((marker) => marker.col),
+    );
+    const where = `${tag} row ${rowIndex}: "${row}"`;
+    if (!isMedianLineCell(row[medianCol] ?? " ") && !markerCols.has(medianCol)) {
+      problems.hiddenMedian.push(where);
+    }
+    for (const [label, side] of [
+      [left, "left"],
+      [right, "right"],
+    ] as const) {
+      const at = row.indexOf(label);
+      if (at < 0) continue;
+      const end = at + label.length;
+      // One blank cell between a label and the median line it sits beside.
+      const onItsSide = side === "left" ? end < medianCol : at > medianCol + 1;
+      if (!onItsSide) problems.wrongSide.push(where);
+      for (let col = at - 1; col <= end; col++) {
+        if (markerCols.has(col)) {
+          problems.nearMarker.push(where);
+          break;
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+describe("corner labels", () => {
+  it("stay a cell clear of markers, on their side of the median line, and never hide it", () => {
+    const models = demoModels();
+    const all: CornerLabelProblems = { nearMarker: [], wrongSide: [], hiddenMedian: [] };
+    let renders = 0;
+    for (const y of ["intelligence", "engineering", "speed"] as const) {
+      for (const x of ["task_cost", "output_price"] as const) {
+        for (const top of [5, 10, 25, 35]) {
+          const info = modelsToPoints(models, { y, x, top, sortBy: "intelligence" });
+          for (const ascii of [true, false]) {
+            for (const height of [8, 12, 16, 24]) {
+              for (let width = 40; width <= 72; width++) {
+                const found = cornerLabelProblems(
+                  info.points,
+                  { width, height, ascii, cornerLabels: info.cornerLabels },
+                  `${y}/${x} top ${top} ${ascii ? "ascii" : "braille"} ${width}x${height}`,
+                );
+                all.nearMarker.push(...found.nearMarker);
+                all.wrongSide.push(...found.wrongSide);
+                all.hiddenMedian.push(...found.hiddenMedian);
+                renders++;
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(renders).toBe(3 * 2 * 4 * 2 * 4 * 33);
+    expect(all.nearMarker).toEqual([]);
+    expect(all.wrongSide).toEqual([]);
+    expect(all.hiddenMedian).toEqual([]);
+  });
+
+  it("slides a label away from a marker and leaves a blank cell between them", () => {
+    const info = modelsToPoints(demoModels(), { y: "engineering", top: 10 });
+    const rows = canvasRows(
+      renderQuadrant(info.points, {
+        width: 40,
+        height: 12,
+        ascii: true,
+        ansi: false,
+        cornerLabels: info.cornerLabels,
+      }),
+      40,
+      12,
+    );
+    // Marker B sits where the unslid label would run; it used to read "Bcheap + weaker".
+    expect(rows[11]).toMatch(/^ +B cheap \+ weaker +\| +$/);
+  });
+
+  it("leaves a label out when its quadrant is too narrow for it", () => {
+    const info = modelsToPoints(demoModels(), { y: "engineering", top: 10 });
+    const text = renderQuadrant(info.points, {
+      width: 40,
+      height: 12,
+      ascii: true,
+      ansi: false,
+      cornerLabels: info.cornerLabels,
+    });
+    const rows = canvasRows(text, 40, 12);
+    // Eleven cells right of the median line: "pricey + strong" would have to cover the line.
+    expect(text).toContain("cheap + strong");
+    expect(text).not.toContain("pricey + strong");
+    expect(text).not.toContain("pricey + weaker");
+    expect(rows[0]).toMatch(/^ {2}cheap \+ strong +\| +J +$/);
+  });
+
+  it("writes a label whole or not at all, however long the labels are", () => {
+    // The pre-v5 labels were up to 21 characters: at 40-44 cells the right
+    // one started inside the left one and overwrote its tail.
+    const labels = [
+      "cheap + strong coder",
+      "pricey + strong coder",
+      "cheap + weaker coder",
+      "pricey + weaker coder",
+    ] as const;
+    const info = modelsToPoints(demoModels(), { top: 10, sortBy: "intelligence" });
+    for (let width = 40; width <= 44; width++) {
+      const rows = canvasRows(
+        renderQuadrant(info.points, {
+          width,
+          height: 12,
+          ascii: true,
+          ansi: false,
+          cornerLabels: labels,
+        }),
+        width,
+        12,
+      );
+      for (const [row, left, right] of [
+        [rows[0] ?? "", labels[0], labels[1]],
+        [rows[11] ?? "", labels[2], labels[3]],
+      ] as const) {
+        const rest = row.replace(left, "").replace(right, "");
+        expect(rest, `width ${width}: "${row}"`).not.toMatch(/cheap|pricey|coder/);
+      }
+    }
   });
 });
