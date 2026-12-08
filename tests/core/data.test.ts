@@ -73,7 +73,7 @@ describe("DataService.loadModels", () => {
 
     expect(snapshot.fromCache).toBe(true);
     expect(snapshot.stale).toBe(false);
-    expect(snapshot.models).toHaveLength(34);
+    expect(snapshot.models).toHaveLength(35);
     expect(snapshot.rateLimit).toEqual({ limit: 100, remaining: 97, reset: 1753000000 });
     expect(fetchFn).not.toHaveBeenCalled();
   });
@@ -136,7 +136,7 @@ describe("DataService.loadModels", () => {
 
     expect(snapshot.fromCache).toBe(true);
     expect(snapshot.stale).toBe(true);
-    expect(snapshot.models).toHaveLength(34);
+    expect(snapshot.models).toHaveLength(35);
   });
 
   it("refetches instead of reading a cache entry written before performance_v3", async () => {

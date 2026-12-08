@@ -18,9 +18,9 @@
   "log_x": true,
   "sort": "intelligence",
   "top": 25,
-  "total": 34,
+  "total": 35,
   "plotted": 25,
-  "omitted": 0,
+  "omitted": 1,
   "median_x": 1.9,
   "median_y": 64.7,
   "points": [

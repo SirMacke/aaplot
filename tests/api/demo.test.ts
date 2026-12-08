@@ -29,8 +29,10 @@ describe("demo dataset", () => {
     }
   });
 
-  it("gives every model a price, an index, a cost per task and an index-run cost", () => {
-    for (const model of demoModels()) {
+  it("gives every paid model a price, an index, a cost per task and an index-run cost", () => {
+    const paid = demoModels().filter((model) => model.pricing.price_1m_output_tokens !== 0);
+    expect(paid).toHaveLength(demoModels().length - 1);
+    for (const model of paid) {
       const price = model.pricing.price_1m_output_tokens;
       const intelligence = model.evaluations.artificial_analysis_intelligence_index;
       const cost = model.artificial_analysis_intelligence_index_cost;
@@ -43,6 +45,17 @@ describe("demo dataset", () => {
       expect(cost.total_cost).toBeGreaterThanOrEqual(100);
       expect(cost.total_cost).toBeLessThan(10_000);
     }
+  });
+
+  it("has one free model shaped like the live ones: $0 prices and a $0.00 index cost", () => {
+    const free = demoModels().filter((model) => model.pricing.price_1m_output_tokens === 0);
+    expect(free.map((model) => model.slug)).toEqual(["bramble-open"]);
+    const [model] = free;
+    expect(model?.pricing.price_1m_input_tokens).toBe(0);
+    expect(model?.pricing.price_1m_cache_hit_tokens).toBeNull();
+    expect(model?.artificial_analysis_intelligence_index_cost.cost_per_task?.total_cost).toBe(0);
+    expect(model?.artificial_analysis_intelligence_index_cost.total_cost).toBe(0);
+    expect(model?.evaluations.artificial_analysis_intelligence_index).toBeGreaterThan(0);
   });
 
   it("models Intelligence Index v5: capability indexes, no coding or agentic index", () => {

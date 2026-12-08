@@ -185,9 +185,10 @@ describe("modelsToPoints", () => {
   it("selects the top N by the requested sort and counts omitted models", () => {
     const models = demoModels();
     const info = modelsToPoints(models, { top: 25, sortBy: "intelligence" });
-    expect(info.total).toBe(34);
+    expect(info.total).toBe(35);
     expect(info.plotted).toBe(25);
-    expect(info.omitted).toBe(0);
+    // The free demo model has no cost per task, so it cannot be placed.
+    expect(info.omitted).toBe(1);
 
     // No cost per task, and the API's $0.00 placeholder, both stay off the plot.
     const broken = [
@@ -196,14 +197,14 @@ describe("modelsToPoints", () => {
       withTaskCost(models[0] as FreeModel, 0),
     ];
     const brokenInfo = modelsToPoints(broken, { top: 40, sortBy: "intelligence" });
-    expect(brokenInfo.omitted).toBe(2);
+    expect(brokenInfo.omitted).toBe(3);
     expect(brokenInfo.plotted).toBe(34);
   });
 
   it("puts models below the value floor after the valued ones when sorting by value", () => {
     const info = modelsToPoints(demoModels(), { top: 34 });
     const intelligence = info.points.map((point) => point.y);
-    // 17 of the 34 demo models are at or above the median intelligence.
+    // 17 of the 34 demo models with a cost are at or above the median intelligence.
     expect(Math.min(...intelligence.slice(0, 17))).toBeGreaterThan(
       Math.max(...intelligence.slice(17)),
     );

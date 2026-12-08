@@ -51,6 +51,9 @@ const SEEDS: DemoSeed[] = [
   { slug: "nimbus-quant", name: "Nimbus Quant", creator: "Nimbus AI", release: "2026-05-27", outputPrice: 11.0, inputPrice: 4.2, intelligence: 70.0, engineering: 65.8, speed: 155, taskCost: 3.2, totalCost: 3370 },
   { slug: "quarry-pulse", name: "Quarry Pulse", creator: "Quarry Systems", release: "2026-03-07", outputPrice: 1.6, inputPrice: 0.7, intelligence: 59.8, engineering: 51.7, speed: 250, taskCost: 0.68, totalCost: 889 },
   { slug: "halcyon-drift", name: "Halcyon Drift", creator: "Halcyon", release: "2025-11-02", outputPrice: 0.95, inputPrice: 0.45, intelligence: 56.3, engineering: 45.9, speed: 295, taskCost: 0.43, totalCost: 594 },
+  // A free model, as the live data has: $0 token prices, and an index cost of
+  // exactly $0.00 because that cost is worked out from the prices.
+  { slug: "bramble-open", name: "Bramble Open", creator: "Bramble", release: "2025-04-03", outputPrice: 0, inputPrice: 0, intelligence: 24.8, engineering: 17.5, speed: 140, taskCost: 0, totalCost: 0 },
 ];
 
 function round(value: number, digits = 2): number {
@@ -94,8 +97,8 @@ export function demoModels(): FreeModel[] {
     pricing: {
       price_1m_input_tokens: seed.inputPrice,
       price_1m_output_tokens: seed.outputPrice,
-      price_1m_cache_hit_tokens: round(seed.inputPrice * 0.25),
-      price_1m_cache_write_tokens: round(seed.inputPrice * 1.25),
+      price_1m_cache_hit_tokens: seed.inputPrice > 0 ? round(seed.inputPrice * 0.25) : null,
+      price_1m_cache_write_tokens: seed.inputPrice > 0 ? round(seed.inputPrice * 1.25) : null,
     },
     performance_v3: {
       mean_output_tokens_per_second: seed.speed,

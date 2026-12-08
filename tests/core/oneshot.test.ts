@@ -99,7 +99,7 @@ describe("aaplot models", () => {
     const valued = parsed.models.filter((model) => model.value !== null);
     const unvalued = parsed.models.filter((model) => model.value === null);
     expect(valued).toHaveLength(17);
-    expect(unvalued).toHaveLength(17);
+    expect(unvalued).toHaveLength(18);
     const floor = Math.min(...valued.map((model) => model.intelligence_index));
     expect(Math.max(...unvalued.map((model) => model.intelligence_index))).toBeLessThan(floor);
     // Valued models come first, best value first.
@@ -135,7 +135,7 @@ describe("aaplot models", () => {
       ).models.map((model) => model.cost_per_task);
     const capped = costs({ ...initialFilters, maxCost: 0.1 });
     expect(capped).toEqual([0.062, 0.072, 0.092]);
-    // Median demo cost per task is $1.45: 17 of 34 models sit at or below it.
+    // Median demo cost per task is $1.45: 17 of the 34 models with a cost sit at or below it.
     const cheap = costs({ ...initialFilters, cheap: true });
     expect(cheap).toHaveLength(17);
     expect(Math.max(...cheap)).toBe(1.3);

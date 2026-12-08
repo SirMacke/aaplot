@@ -56,7 +56,7 @@ describe("App shell", () => {
 
     await waitForFrame(stdout, "Models");
     const frame = lastFrame(stdout);
-    expect(frame).toContain("34/34");
+    expect(frame).toContain("35/35");
     expect(frame).toContain("lumen-forge-x2");
     expect(frame).toContain("quota 96/100");
     expect(frame).toContain("artificialanalysis.ai");
@@ -75,7 +75,7 @@ describe("App shell", () => {
   it("shows the engineering index and cost per task in the models table", async () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 
-    await waitForFrame(stdout, "34/34");
+    await waitForFrame(stdout, "35/35");
     const header = lastFrame(stdout)
       .split("\n")
       .find((line) => line.includes("Slug"));
@@ -98,7 +98,7 @@ describe("App shell", () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 
     // Default sort is newest first: lumen-forge-x2.
-    await waitForFrame(stdout, "34/34");
+    await waitForFrame(stdout, "35/35");
     stdin.write("\r");
     await waitForFrame(stdout, "enter or esc close");
     const frame = lastFrame(stdout);
@@ -113,7 +113,7 @@ describe("App shell", () => {
   it("switches the plot Y axis to engineering with e", async () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 
-    await waitForFrame(stdout, "34/34");
+    await waitForFrame(stdout, "35/35");
     stdin.write("2");
     await waitForFrame(stdout, "intel vs $/task (log X, top 25 by intel)");
     expect(lastFrame(stdout)).toContain("cost per task (USD)");
@@ -183,7 +183,7 @@ describe("App shell", () => {
       await waitForFrame(stdout, "Paste your key");
       stdin.write("test-key-1234567890");
       stdin.write("\n");
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
 
       expect(await keyStore.read()).toBe("test-key-1234567890");
       expect(fakeService.loadModels).toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe("App shell", () => {
         serviceFactory: () => fakeService as unknown as DataService,
       });
 
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
       expect(fakeService.loadModels).toHaveBeenCalled();
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -294,7 +294,7 @@ describe("App shell", () => {
         serviceFactory: () => fakeService as unknown as DataService,
       });
 
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
       const tts = demoArenas().tts;
       setState({ data: { ...getState().data, arenas: { tts } } });
       stdin.write("r");
@@ -333,7 +333,7 @@ describe("App shell", () => {
         serviceFactory: () => fakeService as unknown as DataService,
       });
 
-      await waitForFrame(stdout, "34/34");
+      await waitForFrame(stdout, "35/35");
       setState({ tab: "media" });
       await waitForFrame(stdout, "resets in 1h");
     } finally {
