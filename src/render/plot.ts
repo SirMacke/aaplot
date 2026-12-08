@@ -289,14 +289,17 @@ function drawMedianLines(canvas: CanvasState, medianXDot: number | null, medianY
   }
 }
 
+/** The unique markers, one cell each: A-Z, a-z, 1-9. */
+const MARKERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789";
+/**
+ * Shared by every point past the unique markers. A canvas cell and the
+ * legend's marker column are one character wide, so "10" would push the rest
+ * of its row a cell to the right.
+ */
+const OVERFLOW_MARKER = "*";
+
 function markerLetters(count: number): string[] {
-  const letters: string[] = [];
-  for (let index = 0; index < count; index++) {
-    if (index < 26) letters.push(String.fromCharCode(65 + index));
-    else if (index < 52) letters.push(String.fromCharCode(97 + index - 26));
-    else letters.push(String(index - 51));
-  }
-  return letters;
+  return Array.from({ length: count }, (_unused, index) => MARKERS[index] ?? OVERFLOW_MARKER);
 }
 
 const JITTER_OFFSETS: readonly (readonly [number, number])[] = [

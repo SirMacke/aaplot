@@ -479,3 +479,35 @@ describe("corner labels", () => {
     }
   });
 });
+
+describe("markers", () => {
+  it("gives every point a one-cell marker, also past the 61 unique ones", () => {
+    const points = Array.from({ length: 70 }, (_unused, index) => ({
+      label: `model-${index + 1}`,
+      x: 0.1 * 1.1 ** index,
+      y: 20 + ((index * 37) % 60),
+    }));
+    const width = 60;
+    const height = 72;
+    const result = renderQuadrantDetailed(points, { width, height, ascii: true, ansi: false });
+    expect(result.placed).toHaveLength(70);
+    for (const marker of result.placed) expect(marker.letter).toHaveLength(1);
+    // A-Z, a-z and 1-9 are unique; the points after them share one marker.
+    const letters = result.placed.map((marker) => marker.letter);
+    expect(new Set(letters.slice(0, 61)).size).toBe(61);
+    expect(letters[60]).toBe("9");
+    expect(new Set(letters.slice(61))).toEqual(new Set(["*"]));
+
+    // No row is wider than the canvas, so the legend starts in the same column
+    // on every row: gap, star or blank, the one-cell marker, a space, the label.
+    const lines = result.text.split("\n");
+    const top = lines.findIndex((line) => line.includes("┌"));
+    const start = (lines[top] ?? "").indexOf("┌");
+    const legendRows = lines
+      .slice(top + 1, top + 1 + height)
+      .map((line) => line.slice(start + width))
+      .filter((legend) => legend !== "");
+    expect(legendRows).toHaveLength(70);
+    for (const legend of legendRows) expect(legend).toMatch(/^ {4}[★ ]\S model-\d+ /);
+  });
+});
