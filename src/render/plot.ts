@@ -415,9 +415,9 @@ function writeLabel(
 /**
  * Corner labels are decoration; markers and the median line are data. Each
  * label names the quadrant on its side of the vertical median line, so it
- * stays on that side with one blank cell before the line. A label that would
- * touch a marker slides toward the line, and is left out when no span is free:
- * it never covers a marker, the line or the other label.
+ * stays on that side; it may end right at the line. A label that would touch a
+ * marker slides toward the line, and is left out when no span is free: it
+ * never covers a marker, the line or the other label.
  */
 function applyCornerLabels(
   cells: string[],
@@ -432,10 +432,10 @@ function applyCornerLabels(
   const left = [...(topRow ? tl : bl)];
   const right = [...(topRow ? tr : br)];
   const divider = medianCol ?? Math.floor(canvasWidth / 2);
-  for (let start = CORNER_GAP; start + left.length < divider; start++) {
+  for (let start = CORNER_GAP; start + left.length <= divider; start++) {
     if (writeLabel(cells, row, start, left)) break;
   }
-  for (let start = canvasWidth - right.length - CORNER_GAP; start > divider + 1; start--) {
+  for (let start = canvasWidth - right.length - CORNER_GAP; start > divider; start--) {
     if (writeLabel(cells, row, start, right)) break;
   }
 }

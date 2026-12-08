@@ -350,6 +350,8 @@ function medianColumn(rows: string[], width: number): number {
 }
 
 interface CornerLabelProblems {
+  /** Labels found in the two rows, so a sweep cannot pass by drawing none. */
+  labels: number;
   nearMarker: string[];
   wrongSide: string[];
   hiddenMedian: string[];
@@ -365,7 +367,12 @@ function cornerLabelProblems(
   },
   tag: string,
 ): CornerLabelProblems {
-  const problems: CornerLabelProblems = { nearMarker: [], wrongSide: [], hiddenMedian: [] };
+  const problems: CornerLabelProblems = {
+    labels: 0,
+    nearMarker: [],
+    wrongSide: [],
+    hiddenMedian: [],
+  };
   const result = renderQuadrantDetailed(points, { ...options, ansi: false });
   const rows = canvasRows(result.text, options.width, options.height);
   const medianCol = medianColumn(rows, options.width);
@@ -389,8 +396,9 @@ function cornerLabelProblems(
       const at = row.indexOf(label);
       if (at < 0) continue;
       const end = at + label.length;
-      // One blank cell between a label and the median line it sits beside.
-      const onItsSide = side === "left" ? end < medianCol : at > medianCol + 1;
+      problems.labels++;
+      // A label may end right at the median line, never on or past it.
+      const onItsSide = side === "left" ? end <= medianCol : at > medianCol;
       if (!onItsSide) problems.wrongSide.push(where);
       for (let col = at - 1; col <= end; col++) {
         if (markerCols.has(col)) {
@@ -406,7 +414,12 @@ function cornerLabelProblems(
 describe("corner labels", () => {
   it("stay a cell clear of markers, on their side of the median line, and never hide it", () => {
     const models = demoModels();
-    const all: CornerLabelProblems = { nearMarker: [], wrongSide: [], hiddenMedian: [] };
+    const all: CornerLabelProblems = {
+      labels: 0,
+      nearMarker: [],
+      wrongSide: [],
+      hiddenMedian: [],
+    };
     let renders = 0;
     for (const y of ["intelligence", "engineering", "speed"] as const) {
       for (const x of ["task_cost", "output_price"] as const) {
@@ -420,6 +433,7 @@ describe("corner labels", () => {
                   { width, height, ascii, cornerLabels: info.cornerLabels },
                   `${y}/${x} top ${top} ${ascii ? "ascii" : "braille"} ${width}x${height}`,
                 );
+                all.labels += found.labels;
                 all.nearMarker.push(...found.nearMarker);
                 all.wrongSide.push(...found.wrongSide);
                 all.hiddenMedian.push(...found.hiddenMedian);
@@ -431,6 +445,8 @@ describe("corner labels", () => {
       }
     }
     expect(renders).toBe(3 * 2 * 4 * 2 * 4 * 33);
+    // About 95% of the four labels per render find a free span.
+    expect(all.labels).toBeGreaterThan(20_000);
     expect(all.nearMarker).toEqual([]);
     expect(all.wrongSide).toEqual([]);
     expect(all.hiddenMedian).toEqual([]);
@@ -451,6 +467,25 @@ describe("corner labels", () => {
     );
     // Marker B sits where the unslid label would run; it used to read "Bcheap + weaker".
     expect(rows[11]).toMatch(/^ +B cheap \+ weaker +\| +$/);
+  });
+
+  it("lets a label end right at the median line", () => {
+    const info = modelsToPoints(demoModels(), { top: 5, sortBy: "intelligence" });
+    const rows = canvasRows(
+      renderQuadrant(info.points, {
+        width: 40,
+        height: 8,
+        ascii: true,
+        ansi: false,
+        cornerLabels: info.cornerLabels,
+      }),
+      40,
+      8,
+    );
+    // The line is data, but not a word to run into: only markers need the blank cell.
+    expect(rows[0]).toBe("  cheap + smart|       pricey + smart A ");
+    // Marker E takes column 1; slid past it, "cheap + weaker" would cross the line.
+    expect(rows[7]).toBe(" E             |       pricey + weaker  ");
   });
 
   it("leaves a label out when its quadrant is too narrow for it", () => {
