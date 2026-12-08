@@ -1,6 +1,6 @@
 {
   "tier": "free",
-  "intelligence_index_version": 4.1,
+  "intelligence_index_version": 5,
   "pagination": {
     "page": 2,
     "page_size": 200,
@@ -19,13 +19,19 @@
       },
       "evaluations": {
         "artificial_analysis_intelligence_index": 65.1,
-        "artificial_analysis_coding_index": 58.9,
-        "artificial_analysis_agentic_index": 55.4
+        "artificial_analysis_coding_index": null,
+        "artificial_analysis_agentic_index": null,
+        "artificial_analysis_finance_and_accounting_index": 65.6,
+        "artificial_analysis_strategy_and_ops_index": 67.1,
+        "artificial_analysis_legal_index": 61.1,
+        "artificial_analysis_healthcare_and_medical_index": 63.6,
+        "artificial_analysis_engineering_index": 58.9,
+        "artificial_analysis_economics_index": 68.1
       },
       "artificial_analysis_intelligence_index_cost": {
-        "total_cost": 6.9,
+        "total_cost": 739,
         "cost_per_task": {
-          "total_cost": 0.06
+          "total_cost": 0.55
         }
       },
       "pricing": {
@@ -57,13 +63,19 @@
       },
       "evaluations": {
         "artificial_analysis_intelligence_index": 52.6,
-        "artificial_analysis_coding_index": 40.1,
-        "artificial_analysis_agentic_index": 38.0
+        "artificial_analysis_coding_index": null,
+        "artificial_analysis_agentic_index": null,
+        "artificial_analysis_finance_and_accounting_index": 51.1,
+        "artificial_analysis_strategy_and_ops_index": 53.6,
+        "artificial_analysis_legal_index": 50.6,
+        "artificial_analysis_healthcare_and_medical_index": 52.1,
+        "artificial_analysis_engineering_index": 40.1,
+        "artificial_analysis_economics_index": 53.6
       },
       "artificial_analysis_intelligence_index_cost": {
-        "total_cost": 1.1,
+        "total_cost": 191,
         "cost_per_task": {
-          "total_cost": 0.01
+          "total_cost": 0.12
         }
       },
       "pricing": {
@@ -94,14 +106,20 @@
         "name": "Lumen Forge"
       },
       "evaluations": {
-        "artificial_analysis_intelligence_index": 60.0,
-        "artificial_analysis_coding_index": 49.5,
-        "artificial_analysis_agentic_index": 45.2
+        "artificial_analysis_intelligence_index": 60,
+        "artificial_analysis_coding_index": null,
+        "artificial_analysis_agentic_index": null,
+        "artificial_analysis_finance_and_accounting_index": 56.5,
+        "artificial_analysis_strategy_and_ops_index": 60,
+        "artificial_analysis_legal_index": 55,
+        "artificial_analysis_healthcare_and_medical_index": 55.5,
+        "artificial_analysis_engineering_index": 49.5,
+        "artificial_analysis_economics_index": 59
       },
       "artificial_analysis_intelligence_index_cost": {
-        "total_cost": 3.4,
+        "total_cost": 432,
         "cost_per_task": {
-          "total_cost": 0.03
+          "total_cost": 0.3
         }
       },
       "pricing": {
@@ -119,7 +137,7 @@
       "performance_v3": {
         "mean_output_tokens_per_second": 205,
         "mean_time_to_first_token_seconds": 0.7,
-        "mean_time_to_first_answer_token_seconds": 3.0
+        "mean_time_to_first_answer_token_seconds": 3
       }
     }
   ]

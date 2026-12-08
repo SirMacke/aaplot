@@ -12,7 +12,7 @@ export function getPlotPinStore(): PlotPinStore {
 export async function loadSavedPlotPins(): Promise<void> {
   const saved = await getPlotPinStore().readPins();
   if (saved === null) return;
-  // Axes stay at intel vs index-run on launch; presets still restore their own.
+  // Axes stay at intel vs cost per task on launch; presets still restore their own.
   setState({ plotPins: saved.slugs });
 }
 

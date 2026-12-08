@@ -8,6 +8,9 @@ import {
   resolveCompareModels,
   winnerFlags,
 } from "../../src/core/compare-table.js";
+import { valueFloor } from "../../src/core/metrics.js";
+
+const FLOOR = valueFloor(demoModels());
 
 function bySlug(...slugs: string[]) {
   return resolveCompareModels(demoModels(), slugs);
@@ -44,22 +47,57 @@ describe("winnerFlags", () => {
 
 describe("buildCompareRows", () => {
   it("highlights the smarter, cheaper, and newer model", () => {
-    const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"));
+    const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"), FLOOR);
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
 
     expect(byId.creator?.cells.map((cell) => cell.winner)).toEqual([false, false]);
     expect(byId.intel?.cells.map((cell) => cell.winner)).toEqual([false, true]);
-    expect(byId.code?.cells.map((cell) => cell.winner)).toEqual([false, true]);
+    expect(byId.engineering?.cells.map((cell) => cell.winner)).toEqual([false, true]);
     expect(byId.speed?.cells.map((cell) => cell.winner)).toEqual([true, false]);
-    expect(byId.idx_cost?.cells.map((cell) => cell.winner)).toEqual([true, false]);
+    expect(byId.task_cost?.cells.map((cell) => cell.winner)).toEqual([true, false]);
     expect(byId.output_price?.cells.map((cell) => cell.winner)).toEqual([true, false]);
     expect(byId.release?.cells.map((cell) => cell.winner)).toEqual([false, true]);
     expect(byId.ttft?.cells.every((cell) => !cell.winner)).toBe(true);
   });
 
   it("has no end-to-end response time row", () => {
-    const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"));
+    const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"), FLOOR);
     expect(rows.map((row) => row.id)).not.toContain("e2e");
+  });
+
+  it("lists intelligence and the six capability indexes, not coding or agentic", () => {
+    const rows = buildCompareRows(bySlug("kestrel-1", "lumen-forge-x2"), FLOOR);
+    expect(rows.map((row) => row.label).slice(0, 8)).toEqual([
+      "Creator",
+      "Intel",
+      "Eng",
+      "Finance",
+      "Legal",
+      "Health",
+      "Strategy",
+      "Econ",
+    ]);
+    const ids = rows.map((row) => row.id);
+    expect(ids).not.toContain("code");
+    expect(ids).not.toContain("agentic");
+    expect(ids).not.toContain("idx_cost");
+  });
+
+  it("shows a dash, and no winner, for a capability index a model lacks", () => {
+    // lumen-forge-x2 is the demo model at index 10; kestrel-1-max (index 6) has no healthcare score.
+    const rows = buildCompareRows(bySlug("kestrel-1-max", "lumen-forge-x2"), FLOOR);
+    const health = rows.find((row) => row.id === "healthcare");
+    expect(health?.cells.map((cell) => cell.text)).toEqual(["—", "73.4"]);
+    expect(health?.cells.every((cell) => !cell.winner)).toBe(true);
+  });
+
+  it("gives a value only to models at or above the value floor", () => {
+    // kestrel-flash (31.4) is below the demo floor; kestrel-1-max is above it.
+    const rows = buildCompareRows(bySlug("kestrel-flash", "kestrel-1-max"), FLOOR);
+    const value = rows.find((row) => row.id === "value");
+    expect(value?.cells.map((cell) => cell.text)).toEqual(["—", "15"]);
+    const cost = rows.find((row) => row.id === "task_cost");
+    expect(cost?.cells.map((cell) => cell.text)).toEqual(["$0.072", "$4.8"]);
   });
 });
 
@@ -84,7 +122,7 @@ describe("clampCompareOffset", () => {
 
 describe("formatCompareTable", () => {
   it("renders side-by-side rows with a ★ on each metric winner", () => {
-    const table = formatCompareTable(bySlug("kestrel-1", "lumen-forge-x2"), 120);
+    const table = formatCompareTable(bySlug("kestrel-1", "lumen-forge-x2"), 120, FLOOR);
     const lines = table.split("\n");
     expect(lines[0]).toContain("kestrel-1");
     expect(lines[0]).toContain("lumen-forge-x2");
@@ -92,15 +130,15 @@ describe("formatCompareTable", () => {
     expect(intel).toMatch(/Intel\s+│\s*61\.2\s+77\.9★/);
     expect(intel?.length).toBeLessThanOrEqual(10 + 1 + 16 + 16);
     expect(table).toMatch(/Speed\s+│\s*240★\s+95\s/);
-    expect(table).toContain("$260");
+    expect(table).toMatch(/\$\/task\s+│\s*\$0\.28★\s+\$11\s/);
     expect(table).toContain("Kestrel Labs");
     expect(table).toContain("Lumen Forge");
   });
 
   it("pages extra columns when they do not fit", () => {
     const models = bySlug("kestrel-1", "nimbus-omni", "lumen-forge-x2");
-    const first = formatCompareTable(models, 40, 0);
-    const second = formatCompareTable(models, 40, 1);
+    const first = formatCompareTable(models, 40, FLOOR, 0);
+    const second = formatCompareTable(models, 40, FLOOR, 1);
     expect(first).toContain("kestrel-1");
     expect(first).toContain("nimbus-omni");
     expect(first).not.toContain("lumen-forge");

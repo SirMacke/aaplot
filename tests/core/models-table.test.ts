@@ -7,11 +7,25 @@ import {
   formatCurrency,
   formatNumber,
   formatSortStatus,
+  formatValue,
   modelTableLayout,
   prepareModelTable,
   sortModels,
   type ModelTableFilters,
 } from "../../src/core/models-table.js";
+import { costPerTask, indexRunCost, modelValue, valueFloor } from "../../src/core/metrics.js";
+import type { FreeModel } from "../../src/api/schemas.js";
+
+function withCosts(model: FreeModel, taskCost: number | null, totalCost: number | null): FreeModel {
+  return {
+    ...model,
+    slug: `${model.slug}-cost-${taskCost}`,
+    artificial_analysis_intelligence_index_cost: {
+      total_cost: totalCost,
+      cost_per_task: { total_cost: taskCost },
+    },
+  };
+}
 
 const BASE_FILTERS: ModelTableFilters = {
   query: "",
@@ -30,9 +44,11 @@ describe("filterModels", () => {
       const intel = model.evaluations.artificial_analysis_intelligence_index;
       return intel !== null && intel >= 70;
     })).toBe(true);
-    expect(filterModels(models, { ...BASE_FILTERS, maxCost: 5 }).every((model) => {
-      const cost = model.artificial_analysis_intelligence_index_cost.total_cost;
-      return cost !== null && cost <= 5;
+    const capped = filterModels(models, { ...BASE_FILTERS, maxCost: 0.5 });
+    expect(capped).toHaveLength(12);
+    expect(capped.every((model) => {
+      const cost = costPerTask(model);
+      return cost !== null && cost <= 0.5;
     })).toBe(true);
     expect(filterModels(models, { ...BASE_FILTERS, query: "flash" })).toEqual([
       expect.objectContaining({ slug: "kestrel-flash" }),
@@ -41,12 +57,88 @@ describe("filterModels", () => {
     expect(cheap.length).toBeGreaterThan(0);
     expect(cheap.length).toBeLessThan(models.length);
   });
+
+  it("treats --cheap as at or below the median cost per task", () => {
+    const models = demoModels();
+    const costs = models.map(costPerTask).filter((cost): cost is number => cost !== null);
+    const sorted = [...costs].sort((a, b) => a - b);
+    const medianCost = ((sorted[16] ?? 0) + (sorted[17] ?? 0)) / 2;
+    const cheap = filterModels(models, { ...BASE_FILTERS, cheap: true });
+    expect(cheap).toHaveLength(17);
+    expect(cheap.every((model) => (costPerTask(model) ?? Infinity) <= medianCost)).toBe(true);
+  });
+
+  it("drops models without a cost per task from --max-cost and --cheap", () => {
+    const [first] = demoModels();
+    const models = [
+      ...demoModels(),
+      withCosts(first as FreeModel, null, null),
+      withCosts(first as FreeModel, 0, 0),
+    ];
+    const capped = filterModels(models, { ...BASE_FILTERS, maxCost: 1_000_000 });
+    expect(capped).toHaveLength(34);
+    const cheap = filterModels(models, { ...BASE_FILTERS, cheap: true });
+    expect(cheap).toHaveLength(17);
+  });
+});
+
+describe("costPerTask", () => {
+  it("reads cost_per_task.total_cost and treats missing or $0.00 as no cost", () => {
+    const [first] = demoModels() as [FreeModel];
+    expect(costPerTask(first)).toBe(0.28);
+    expect(indexRunCost(first)).toBe(407);
+    expect(costPerTask(withCosts(first, null, 407))).toBeNull();
+    expect(costPerTask(withCosts(first, 0, 0))).toBeNull();
+    expect(indexRunCost(withCosts(first, 0, 0))).toBeNull();
+    // Entries cached before cost per task was read can lack the object.
+    const legacy = {
+      ...first,
+      artificial_analysis_intelligence_index_cost: { total_cost: 407, cost_per_task: undefined },
+    };
+    expect(costPerTask(legacy)).toBeNull();
+  });
+});
+
+describe("modelValue", () => {
+  const models = demoModels();
+  const floor = valueFloor(models);
+  const bySlug = (slug: string) => models.find((model) => model.slug === slug) as FreeModel;
+
+  it("sets the floor at the median intelligence of models with a cost", () => {
+    expect(floor).toBe(60.8);
+    const [first] = models as [FreeModel];
+    // Models without a cost do not move the floor.
+    const unpriced = { ...withCosts(first, null, null), evaluations: { ...first.evaluations } };
+    unpriced.evaluations.artificial_analysis_intelligence_index = 99;
+    expect(valueFloor([...models, unpriced, withCosts(first, 0, 0)])).toBe(60.8);
+    expect(valueFloor([])).toBeNull();
+  });
+
+  it("is intelligence divided by cost per task at or above the floor, else null", () => {
+    expect(modelValue(bySlug("kestrel-1-max"), floor)).toBeCloseTo(71.8 / 4.8, 10);
+    // 61.2 is just above the floor, 60.4 just below it.
+    expect(modelValue(bySlug("kestrel-1"), floor)).toBeCloseTo(61.2 / 0.28, 10);
+    expect(modelValue(bySlug("lumen-titan-2"), floor)).toBeNull();
+    expect(modelValue(bySlug("halcyon-s"), floor)).toBeNull();
+    expect(modelValue(bySlug("kestrel-1-max"), null)).toBeNull();
+    expect(modelValue(withCosts(bySlug("kestrel-1-max"), 0, 0), floor)).toBeNull();
+  });
 });
 
 describe("sortModels", () => {
   it("sorts by value descending by default", () => {
     const sorted = sortModels(demoModels(), "value", false);
-    expect(sorted[0]?.slug).toBe("halcyon-s");
+    expect(sorted[0]?.slug).toBe("kestrel-1");
+    // Models below the value floor have no value and sort after every model that has one.
+    const firstUnvalued = sorted.findIndex((model) => modelValue(model, 60.8) === null);
+    expect(firstUnvalued).toBe(17);
+    expect(sorted.slice(17).every((model) => modelValue(model, 60.8) === null)).toBe(true);
+  });
+
+  it("sorts by the engineering index and by cost per task", () => {
+    expect(sortModels(demoModels(), "eng", false)[0]?.slug).toBe("lumen-forge-x2");
+    expect(sortModels(demoModels(), "cost", true)[0]?.slug).toBe("lumen-forge-x2");
+    expect(sortModels(demoModels(), "cost", false)[0]?.slug).toBe("halcyon-s");
   });
 
   it("sorts by release date ascending", () => {
@@ -110,6 +202,31 @@ describe("formatCurrency", () => {
     expect(formatCurrency(260)).toBe("$260");
     expect(formatCurrency(3.1)).toBe("$3.1");
     expect(formatCurrency(0.6)).toBe("$0.6");
+  });
+
+  it("shows two significant figures below ten cents", () => {
+    expect(formatCurrency(0.0051)).toBe("$0.0051");
+    expect(formatCurrency(0.0714)).toBe("$0.071");
+    expect(formatCurrency(0.05)).toBe("$0.05");
+    expect(formatCurrency(0.00096)).toBe("$0.00096");
+    expect(formatCurrency(0.0996)).toBe("$0.1");
+    expect(formatCurrency(0.1)).toBe("$0.1");
+    expect(formatCurrency(0.14)).toBe("$0.14");
+    expect(formatCurrency(0)).toBe("$0");
+    expect(formatCurrency(null)).toBe("—");
+  });
+});
+
+describe("formatValue", () => {
+  it("shows three significant figures, so a small value is never 0", () => {
+    expect(formatValue(283.33)).toBe("283");
+    expect(formatValue(98.214)).toBe("98.2");
+    expect(formatValue(4.1807)).toBe("4.18");
+    expect(formatValue(2.4491)).toBe("2.45");
+    expect(formatValue(0.006621)).toBe("0.00662");
+    expect(formatValue(15)).toBe("15");
+    expect(formatValue(1234.5)).toBe("1.2k");
+    expect(formatValue(null)).toBe("—");
   });
 });
 

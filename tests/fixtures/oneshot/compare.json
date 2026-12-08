@@ -1,7 +1,7 @@
 {
   "attribution": "Data: Artificial Analysis — artificialanalysis.ai",
   "source": "demo",
-  "index_version": 4.1,
+  "index_version": 5,
   "updated_at": null,
   "stale": false,
   "slugs": [
@@ -16,10 +16,15 @@
       "creator": "Kestrel Labs",
       "release_date": "2026-03-02",
       "intelligence_index": 61.2,
-      "coding_index": 52.4,
-      "agentic_index": 48.1,
-      "value": 19.7419,
-      "index_run_cost": 3.1,
+      "engineering_index": 52.4,
+      "finance_and_accounting_index": 57.7,
+      "legal_index": 56.2,
+      "healthcare_and_medical_index": 56.7,
+      "strategy_and_ops_index": 61.2,
+      "economics_index": 60.2,
+      "value": 218.5714,
+      "cost_per_task": 0.28,
+      "index_run_cost": 407,
       "price_1m_input_tokens": 0.3,
       "price_1m_output_tokens": 0.6,
       "price_1m_cache_hit_tokens": 0.08,
@@ -33,10 +38,15 @@
       "creator": "Nimbus AI",
       "release_date": "2026-03-30",
       "intelligence_index": 74.2,
-      "coding_index": 69,
-      "agentic_index": 68.1,
-      "value": 0.5708,
-      "index_run_cost": 130,
+      "engineering_index": 69,
+      "finance_and_accounting_index": 71.7,
+      "legal_index": 73.2,
+      "healthcare_and_medical_index": 71.7,
+      "strategy_and_ops_index": 77.2,
+      "economics_index": 74.2,
+      "value": 11.7778,
+      "cost_per_task": 6.3,
+      "index_run_cost": 5950,
       "price_1m_input_tokens": 8,
       "price_1m_output_tokens": 25,
       "price_1m_cache_hit_tokens": 2,
@@ -50,10 +60,15 @@
       "creator": "Halcyon",
       "release_date": "2026-02-02",
       "intelligence_index": 70.6,
-      "coding_index": 68.8,
-      "agentic_index": 64.3,
-      "value": 0.8023,
-      "index_run_cost": 88,
+      "engineering_index": 68.8,
+      "finance_and_accounting_index": 69.1,
+      "legal_index": 68.6,
+      "healthcare_and_medical_index": 70.1,
+      "strategy_and_ops_index": 71.6,
+      "economics_index": 71.6,
+      "value": 15.6889,
+      "cost_per_task": 4.5,
+      "index_run_cost": 4490,
       "price_1m_input_tokens": 4,
       "price_1m_output_tokens": 12.5,
       "price_1m_cache_hit_tokens": 1,
@@ -77,8 +92,8 @@
       ]
     },
     {
-      "id": "code",
-      "label": "Code",
+      "id": "engineering",
+      "label": "Eng",
       "better": "higher",
       "values": {
         "kestrel-1": 52.4,
@@ -90,13 +105,65 @@
       ]
     },
     {
-      "id": "agentic",
-      "label": "Agentic",
+      "id": "finance",
+      "label": "Finance",
       "better": "higher",
       "values": {
-        "kestrel-1": 48.1,
-        "nimbus-omni": 68.1,
-        "halcyon-pro": 64.3
+        "kestrel-1": 57.7,
+        "nimbus-omni": 71.7,
+        "halcyon-pro": 69.1
+      },
+      "winners": [
+        "nimbus-omni"
+      ]
+    },
+    {
+      "id": "legal",
+      "label": "Legal",
+      "better": "higher",
+      "values": {
+        "kestrel-1": 56.2,
+        "nimbus-omni": 73.2,
+        "halcyon-pro": 68.6
+      },
+      "winners": [
+        "nimbus-omni"
+      ]
+    },
+    {
+      "id": "healthcare",
+      "label": "Health",
+      "better": "higher",
+      "values": {
+        "kestrel-1": 56.7,
+        "nimbus-omni": 71.7,
+        "halcyon-pro": 70.1
+      },
+      "winners": [
+        "nimbus-omni"
+      ]
+    },
+    {
+      "id": "strategy",
+      "label": "Strategy",
+      "better": "higher",
+      "values": {
+        "kestrel-1": 61.2,
+        "nimbus-omni": 77.2,
+        "halcyon-pro": 71.6
+      },
+      "winners": [
+        "nimbus-omni"
+      ]
+    },
+    {
+      "id": "economics",
+      "label": "Econ",
+      "better": "higher",
+      "values": {
+        "kestrel-1": 60.2,
+        "nimbus-omni": 74.2,
+        "halcyon-pro": 71.6
       },
       "winners": [
         "nimbus-omni"
@@ -131,22 +198,22 @@
       "label": "Value",
       "better": "higher",
       "values": {
-        "kestrel-1": 19.7419,
-        "nimbus-omni": 0.5708,
-        "halcyon-pro": 0.8023
+        "kestrel-1": 218.5714,
+        "nimbus-omni": 11.7778,
+        "halcyon-pro": 15.6889
       },
       "winners": [
         "kestrel-1"
       ]
     },
     {
-      "id": "idx_cost",
-      "label": "Idx$",
+      "id": "task_cost",
+      "label": "$/task",
       "better": "lower",
       "values": {
-        "kestrel-1": 3.1,
-        "nimbus-omni": 130,
-        "halcyon-pro": 88
+        "kestrel-1": 0.28,
+        "nimbus-omni": 6.3,
+        "halcyon-pro": 4.5
       },
       "winners": [
         "kestrel-1"

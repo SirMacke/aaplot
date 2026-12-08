@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { demoModels } from "../../src/api/demo.js";
-import { median } from "../../src/core/metrics.js";
+import { median, valueFloor } from "../../src/core/metrics.js";
 import {
   modelsToPoints,
   quadrantStats,
@@ -25,12 +25,13 @@ function golden(fixturePath: string, actual: string): void {
   expect(actual).toBe(readFileSync(fixturePath, "utf8"));
 }
 
-function withoutIndexRunCost(model: FreeModel): FreeModel {
+function withTaskCost(model: FreeModel, cost: number | null): FreeModel {
   return {
     ...model,
+    slug: `${model.slug}-cost-${cost}`,
     artificial_analysis_intelligence_index_cost: {
       ...model.artificial_analysis_intelligence_index_cost,
-      total_cost: null,
+      cost_per_task: { total_cost: cost },
     },
   };
 }
@@ -74,7 +75,7 @@ describe("renderModelsQuadrant", () => {
     expect(text).toContain("pricey + smart");
     expect(text).toContain("cheap + weaker");
     expect(text).toContain("pricey + weaker");
-    expect(text).toContain("median index run cost (USD):");
+    expect(text).toContain("median cost per task (USD):");
   });
 
   it("supports the speed y-axis", () => {
@@ -83,20 +84,49 @@ describe("renderModelsQuadrant", () => {
     expect(text).toContain("cheap + fast");
   });
 
-  it("supports index-run cost on the X axis", () => {
-    const { text } = renderModelsQuadrant(demoModels(), {
-      x: "index_run_cost",
-      top: 10,
-      width: 40,
-      height: 12,
-    });
-    expect(text).toContain("index run cost (USD)");
+  it("supports the engineering y-axis", () => {
+    const options = { y: "engineering", top: 10, width: 40, height: 12 } as const;
+    const { text } = renderModelsQuadrant(demoModels(), options);
+    expect(text).toContain("Engineering Index vs cost per task (USD)");
+    expect(text).toContain("median Engineering Index: 59.5");
+    expect(text).toContain("cheap + strong");
+    expect(text).toContain("pricey + strong");
+    // Both labels of a row fit side by side on the narrowest canvas (40 cells).
+    const corners = modelsToPoints(demoModels(), options).cornerLabels;
+    expect(corners).toEqual([
+      "cheap + strong",
+      "pricey + strong",
+      "cheap + weaker",
+      "pricey + weaker",
+    ]);
+    for (const label of corners) expect(label.length).toBeLessThanOrEqual(18);
+  });
+
+  it("plots cost per task on the X axis by default", () => {
+    const { text } = renderModelsQuadrant(demoModels(), { top: 10, width: 40, height: 12 });
+    expect(text).toContain("cost per task (USD)");
     expect(text).toMatch(/\$[0-9]/);
+    expect(text).toBe(
+      renderModelsQuadrant(demoModels(), { x: "task_cost", top: 10, width: 40, height: 12 }).text,
+    );
+  });
+
+  it("labels sub-10-cent costs with two significant figures", () => {
+    const cheapest = [...demoModels()]
+      .sort(
+        (a, b) =>
+          (a.artificial_analysis_intelligence_index_cost.cost_per_task?.total_cost ?? 0) -
+          (b.artificial_analysis_intelligence_index_cost.cost_per_task?.total_cost ?? 0),
+      )
+      .slice(0, 6);
+    const { text } = renderModelsQuadrant(cheapest, { width: 60, height: 14 });
+    expect(text).toContain("$0.062");
+    expect(text).toContain("$0.072");
   });
 
   it("renders denser log-scale X tick labels", () => {
     const { text } = renderModelsQuadrant(demoModels(), {
-      x: "index_run_cost",
+      x: "task_cost",
       top: 25,
       width: 60,
       height: 14,
@@ -159,9 +189,34 @@ describe("modelsToPoints", () => {
     expect(info.plotted).toBe(25);
     expect(info.omitted).toBe(0);
 
-    const broken = [...models, withoutIndexRunCost(models[0] as FreeModel)];
-    const brokenInfo = modelsToPoints(broken, { top: 25, sortBy: "intelligence" });
-    expect(brokenInfo.omitted).toBe(1);
+    // No cost per task, and the API's $0.00 placeholder, both stay off the plot.
+    const broken = [
+      ...models,
+      withTaskCost(models[0] as FreeModel, null),
+      withTaskCost(models[0] as FreeModel, 0),
+    ];
+    const brokenInfo = modelsToPoints(broken, { top: 40, sortBy: "intelligence" });
+    expect(brokenInfo.omitted).toBe(2);
+    expect(brokenInfo.plotted).toBe(34);
+  });
+
+  it("puts models below the value floor after the valued ones when sorting by value", () => {
+    const info = modelsToPoints(demoModels(), { top: 34 });
+    const intelligence = info.points.map((point) => point.y);
+    // 17 of the 34 demo models are at or above the median intelligence.
+    expect(Math.min(...intelligence.slice(0, 17))).toBeGreaterThan(
+      Math.max(...intelligence.slice(17)),
+    );
+    expect(info.points[0]?.label).toBe("kestrel-1");
+
+    // A filtered subset ranks by the whole dataset's floor when it is passed in:
+    // of these three only kestrel-1-max is in the dataset's upper half.
+    const subset = demoModels().filter((model) =>
+      ["kestrel-flash", "kestrel-1-max", "bramble-3b"].includes(model.slug),
+    );
+    const floor = valueFloor(demoModels());
+    expect(modelsToPoints(subset, { valueFloor: floor }).points[0]?.label).toBe("kestrel-1-max");
+    expect(modelsToPoints(subset).points[0]?.label).toBe("bramble-3b");
   });
 
   it("sorts by the value metric by default", () => {

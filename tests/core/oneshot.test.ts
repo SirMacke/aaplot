@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { demoModels } from "../../src/api/demo.js";
+import type { ModelTableFilters } from "../../src/core/models-table.js";
 import {
   formatCompareJson,
   formatCompareText,
@@ -12,6 +13,8 @@ import {
   formatPlotText,
   missingCompareSlugs,
   stripAnsi,
+  suggestCompareSlugs,
+  unknownSlugsMessage,
   type DatasetMeta,
   type PlotOutputOptions,
 } from "../../src/core/oneshot.js";
@@ -32,12 +35,12 @@ function golden(name: string, actual: string): void {
 }
 
 const initialFilters = { query: "", creator: null, minQuality: null, maxCost: null, cheap: false };
-const META: DatasetMeta = { source: "demo", indexVersion: 4.1, updatedAt: null, stale: false };
+const META: DatasetMeta = { source: "demo", indexVersion: 5, updatedAt: null, stale: false };
 const MODELS_OPTIONS = { filters: initialFilters, sort: "value", top: null } as const;
 const PLOT_OPTIONS: PlotOutputOptions = {
   filters: initialFilters,
   y: "intelligence",
-  x: "index_run_cost",
+  x: "task_cost",
   sortBy: "intelligence",
   top: 25,
   ascii: false,
@@ -68,6 +71,90 @@ describe("aaplot models", () => {
     expect(parsed.models.map((model) => model.slug)).toEqual(["kestrel-1-max", "kestrel-orbit"]);
   });
 
+  it("has v5 JSON keys: capability indexes and cost per task, no coding or agentic", () => {
+    const parsed = JSON.parse(
+      formatModelsJson(demoModels(), META, { ...MODELS_OPTIONS, sort: "intel", top: 1 }),
+    ) as { index_version: number; models: Array<Record<string, unknown>> };
+    expect(parsed.index_version).toBe(5);
+    expect(parsed.models[0]).toMatchObject({
+      slug: "lumen-forge-x2",
+      intelligence_index: 77.9,
+      engineering_index: 74.1,
+      finance_and_accounting_index: 74.4,
+      strategy_and_ops_index: 77.9,
+      legal_index: 72.9,
+      healthcare_and_medical_index: 73.4,
+      economics_index: 76.9,
+      cost_per_task: 11,
+      index_run_cost: 9350,
+    });
+    expect(parsed.models[0]).not.toHaveProperty("coding_index");
+    expect(parsed.models[0]).not.toHaveProperty("agentic_index");
+  });
+
+  it("ranks by value among the upper half by intelligence only", () => {
+    const parsed = JSON.parse(formatModelsJson(demoModels(), META, MODELS_OPTIONS)) as {
+      models: Array<{ slug: string; intelligence_index: number; value: number | null }>;
+    };
+    const valued = parsed.models.filter((model) => model.value !== null);
+    const unvalued = parsed.models.filter((model) => model.value === null);
+    expect(valued).toHaveLength(17);
+    expect(unvalued).toHaveLength(17);
+    const floor = Math.min(...valued.map((model) => model.intelligence_index));
+    expect(Math.max(...unvalued.map((model) => model.intelligence_index))).toBeLessThan(floor);
+    // Valued models come first, best value first.
+    expect(parsed.models.slice(0, 17)).toEqual(valued);
+    expect(valued.map((model) => model.value)).toEqual(
+      [...valued.map((model) => model.value as number)].sort((a, b) => b - a),
+    );
+    expect(parsed.models[0]?.slug).toBe("kestrel-1");
+  });
+
+  it("keeps a model's value the same when filters hide the rest of the dataset", () => {
+    const all = JSON.parse(formatModelsJson(demoModels(), META, MODELS_OPTIONS)) as {
+      models: Array<{ slug: string; value: number | null }>;
+    };
+    const filtered = JSON.parse(
+      formatModelsJson(demoModels(), META, {
+        ...MODELS_OPTIONS,
+        filters: { ...initialFilters, creator: "kestrel" },
+      }),
+    ) as { models: Array<{ slug: string; value: number | null }> };
+    expect(filtered.models.length).toBeGreaterThan(0);
+    for (const model of filtered.models) {
+      expect(model.value).toBe(all.models.find((entry) => entry.slug === model.slug)?.value);
+    }
+  });
+
+  it("filters --max-cost and --cheap on cost per task", () => {
+    const costs = (filters: ModelTableFilters) =>
+      (
+        JSON.parse(
+          formatModelsJson(demoModels(), META, { ...MODELS_OPTIONS, sort: "cost", filters }),
+        ) as { models: Array<{ cost_per_task: number }> }
+      ).models.map((model) => model.cost_per_task);
+    const capped = costs({ ...initialFilters, maxCost: 0.1 });
+    expect(capped).toEqual([0.062, 0.072, 0.092]);
+    // Median demo cost per task is $1.45: 17 of 34 models sit at or below it.
+    const cheap = costs({ ...initialFilters, cheap: true });
+    expect(cheap).toHaveLength(17);
+    expect(Math.max(...cheap)).toBe(1.3);
+  });
+
+  it("prints sub-10-cent costs with two significant figures and never a zero value", () => {
+    const text = formatModelsText(demoModels(), META, { ...MODELS_OPTIONS, sort: "cost" });
+    expect(text).toContain("$0.062");
+    expect(text).toContain("$0.072");
+    expect(text).toContain("value = intelligence ÷ $/task, upper half by intelligence");
+    const header = text.split("\n")[0] ?? "";
+    expect(header).toMatch(/intel\s+eng\s+value\s+\$\/task\s+out\$\/1M/);
+    const valueEnd = header.indexOf("value") + "value".length;
+    for (const line of text.split("\n").slice(1, 35)) {
+      const cell = line.slice(0, valueEnd).trim().split(/\s+/).at(-1);
+      expect(cell).not.toBe("0");
+    }
+  });
+
   it("says so when nothing matches", () => {
     const text = formatModelsText(demoModels(), META, {
       ...MODELS_OPTIONS,
@@ -80,7 +167,7 @@ describe("aaplot models", () => {
   it("reports live data freshness in the footer", () => {
     const text = formatModelsText(
       demoModels(),
-      { source: "cache", indexVersion: 4.1, updatedAt: "2026-11-27T10:00:00.000Z", stale: true },
+      { source: "cache", indexVersion: 5, updatedAt: "2026-11-27T10:00:00.000Z", stale: true },
       { ...MODELS_OPTIONS, top: 1 },
     );
     expect(text).toContain("updated 2026-11-27T10:00:00.000Z · stale cache");
@@ -152,8 +239,8 @@ describe("aaplot plot", () => {
   });
 });
 
-const Y_AXES = ["intelligence", "coding", "agentic", "speed"] as const;
-const X_AXES = ["index_run_cost", "output_price"] as const;
+const Y_AXES = ["intelligence", "engineering", "speed"] as const;
+const X_AXES = ["task_cost", "output_price"] as const;
 const SWEEP_TOPS = [3, 5, 10, 25];
 const SWEEP_HEIGHTS = [null, 6, 8, 12, 16, 20];
 const SWEEP_WIDTH = 60;
@@ -239,6 +326,59 @@ describe("aaplot compare", () => {
     expect(missingCompareSlugs(demoModels(), ["kestrel-1", "nope", "nope", "gone"])).toEqual([
       "nope",
       "gone",
+    ]);
+  });
+
+  it("suggests up to three close slugs: prefix, then substring, then name", () => {
+    const models = demoModels();
+    // Prefix matches: shortest slug first, then the smartest model.
+    expect(suggestCompareSlugs(models, "kestrel-1-m")).toEqual(["kestrel-1-max", "kestrel-1-mid"]);
+    expect(suggestCompareSlugs(models, "nimbus")).toEqual([
+      "nimbus-omni",
+      "nimbus-flow",
+      "nimbus-echo",
+    ]);
+    // Slugs that only contain the text: same order, shortest first.
+    expect(suggestCompareSlugs(models, "mini")).toEqual(["quarry-mini", "nimbus-mini-3"]);
+    // A slug that starts with the text ranks before a shorter one that only contains it.
+    expect(suggestCompareSlugs(models, "lumen-s")).toEqual(["lumen-sprint"]);
+    expect(suggestCompareSlugs(models, "b")).toEqual(["bramble-3b", "bramble-xl", "bramble-72b"]);
+    // "Halcyon Turbo" has the slug halcyon-t: found by name.
+    expect(suggestCompareSlugs(models, "turbo")).toEqual(["halcyon-t"]);
+    expect(suggestCompareSlugs(models, "Halcyon-Turbo")).toEqual(["halcyon-t"]);
+    expect(suggestCompareSlugs(models, "nope")).toEqual([]);
+    expect(suggestCompareSlugs(models, "")).toEqual([]);
+    expect(suggestCompareSlugs(models, "e", 2)).toHaveLength(2);
+  });
+
+  it("puts each unknown slug's suggestions next to it", () => {
+    expect(unknownSlugsMessage(demoModels(), ["nimbus-o", "nope"])).toBe(
+      "unknown model slugs: nimbus-o (did you mean nimbus-omni?), nope — list slugs with `aaplot models`",
+    );
+    expect(unknownSlugsMessage(demoModels(), ["turbo"])).toBe(
+      "unknown model slug: turbo (did you mean halcyon-t?) — list slugs with `aaplot models`",
+    );
+  });
+
+  it("uses v5 metric ids in JSON", () => {
+    const parsed = JSON.parse(formatCompareJson(demoModels(), META, COMPARE_SLUGS)) as {
+      metrics: Array<{ id: string; label: string; values: Record<string, number | null> }>;
+    };
+    expect(parsed.metrics.map((metric) => metric.id)).toEqual([
+      "intel",
+      "engineering",
+      "finance",
+      "legal",
+      "healthcare",
+      "strategy",
+      "economics",
+      "speed",
+      "ttft",
+      "value",
+      "task_cost",
+      "input_price",
+      "output_price",
+      "release",
     ]);
   });
 });

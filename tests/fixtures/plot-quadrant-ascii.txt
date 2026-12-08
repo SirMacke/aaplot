@@ -1,30 +1,30 @@
-Intelligence Index vs index run cost (USD) (log)
+Intelligence Index vs cost per task (USD) (log)
 
       ┌────────────────────────────────────────────────────────────┐    # model                x [1m    y↓[22m
-        cheap + smart                    |        pricey + smart      ★[1;4mA[0m lumen-forge-x2    $260   77.9
-                                         |                     [1;4mA[0m      ★[1;4mB[0m quarry-frontier   $210   76.5
-                                         |                   [1;4mB[0m        ★[1;4mC[0m nimbus-omni       $130   74.2
-   75                                    |                            ★[1;4mD[0m kestrel-1-max      $95   71.8
-                                         |              [1;4mC[0m             ★[1;4mE[0m halcyon-pro        $88   70.6
-                                         |                            ★[1;4mF[0m nimbus-quant       $58     70
-                                         |           [1;4mD[0m                 G bramble-72b        $72   69.4
-                                         |          [1;4mE[0m                 ★[1;4mH[0m kestrel-orbit      $42   68.1
-   70                                    |      [1;4mF[0m G                   ★[1;4mI[0m quarry-blend       $34   67.3
-                                         |   [1;4mH[0m                        ★[1;4mJ[0m lumen-axis         $30   66.8
-                                         [1;4mJ[0m[1;4mI[0m                           ★[1;4mK[0m halcyon-studio     $26     66
-                                        [1;4mK[0m|                            ★[1;4mL[0m halcyon-t         $6.9   65.1
-   65 ---------------------[1;4mL[0m---------M---+------------------------     M nimbus-flow        $20   64.7
-                      [1;4mN[0m           PO     |                            ★[1;4mN[0m nimbus-mini-3     $4.6   63.8
-                                         |                             O bramble-path       $16   63.5
-                   [1;4mQ[0m                     |                             P kestrel-1-mid      $14   62.9
-   60              S         T           |                    R       ★[1;4mQ[0m kestrel-1         $3.1   61.2
-                                         |                U            R lumen-titan-2     $230   60.4
-               [1;4mV[0m                         |                             S lumen-lite        $3.4     60
-                        W                |                             T quarry-pulse        $9   59.8
-   55                                    |                  X          U halcyon-max       $165   58.6
-                                         |                            ★[1;4mV[0m quarry-8b         $2.2   57.4
-        [1;4mY[0m                                |                            … ↓3 more
-        cheap + weaker                   |       pricey + weaker
-      └┴──────┴────────┴──────┴──────┴────────┴──────┴──────┴────┘
-      $1     $2       $5     $10    $20      $50   $100   $200
-n=25/25  median index run cost (USD): $30  median Intelligence Index: 64.7  ★ 15 outstanding
+        cheap + smart                     |       pricey + smart      ★[1;4mA[0m lumen-forge-x2     $11   77.9
+                                          |                    [1;4mA[0m      ★[1;4mB[0m quarry-frontier   $9.3   76.5
+                                          |                  [1;4mB[0m        ★[1;4mC[0m nimbus-omni       $6.3   74.2
+   75                                     |                           ★[1;4mD[0m kestrel-1-max     $4.8   71.8
+                                          |             [1;4mC[0m             ★[1;4mE[0m halcyon-pro       $4.5   70.6
+                                          |                           ★[1;4mF[0m nimbus-quant      $3.2     70
+                                          |          [1;4mD[0m                 G bramble-72b       $3.8   69.4
+                                          |         [1;4mE[0m                 ★[1;4mH[0m kestrel-orbit     $2.5   68.1
+   70                                     |     [1;4mF[0m G                   ★[1;4mI[0m quarry-blend      $2.1   67.3
+                                          |  [1;4mH[0m                        ★[1;4mJ[0m lumen-axis        $1.9   66.8
+                                          [1;4mJ[0m[1;4mI[0m                          ★[1;4mK[0m halcyon-studio    $1.6     66
+                                        [1;4mK[0m |                           ★[1;4mL[0m halcyon-t        $0.55   65.1
+   65 ---------------------[1;4mL[0m---------M----+-----------------------     M nimbus-flow       $1.3   64.7
+                      [1;4mN[0m           PO      |                           ★[1;4mN[0m nimbus-mini-3    $0.39   63.8
+                                          |                            O bramble-path      $1.1   63.5
+                  [1;4mQ[0m                       |                            P kestrel-1-mid    $0.99   62.9
+   60              S         T            |                   R       ★[1;4mQ[0m kestrel-1        $0.28   61.2
+                                          |               U            R lumen-titan-2      $10   60.4
+               [1;4mV[0m                          |                            S lumen-lite        $0.3     60
+                        W                 |                            T quarry-pulse     $0.68   59.8
+   55                                     |                 X          U halcyon-max       $7.6   58.6
+                                          |                           ★[1;4mV[0m quarry-8b        $0.21   57.4
+        [1;4mY[0m                                 |                           … ↓3 more
+        cheap + weaker                    |      pricey + weaker
+      └───────┴──────────┴────────┴───────┴──────────┴────────┴──┘
+            $0.2       $0.5      $1      $2         $5       $10
+n=25/25  median cost per task (USD): $1.9  median Intelligence Index: 64.7  ★ 15 outstanding

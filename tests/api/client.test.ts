@@ -94,7 +94,7 @@ describe("ApiClient paging", () => {
     ]);
     expect(result.pagination.page).toBe(2);
     expect(result.pagination.has_more).toBe(false);
-    expect(result.intelligenceIndexVersion).toBe(4.1);
+    expect(result.intelligenceIndexVersion).toBe(5);
     expect(result.tier).toBe("free");
   });
 

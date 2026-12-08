@@ -31,13 +31,12 @@ export interface PlotTabProps {
 
 const Y_OPTIONS: readonly { key: string; field: YField; label: string }[] = [
   { key: "i", field: "intelligence", label: "intel" },
-  { key: "c", field: "coding", label: "coding" },
-  { key: "a", field: "agentic", label: "agentic" },
+  { key: "e", field: "engineering", label: "engineering" },
   { key: "t", field: "speed", label: "speed" },
 ];
 
 const X_OPTIONS: readonly { key: string; field: XField; label: string }[] = [
-  { key: "$", field: "index_run_cost", label: "index-run $" },
+  { key: "$", field: "task_cost", label: "$/task" },
   { key: "o", field: "output_price", label: "output $" },
 ];
 
@@ -206,25 +205,15 @@ export function PlotTab(props: PlotTabProps) {
       setState({ presetListOpen: true });
       return;
     }
-    if (input === "$") {
-      setState({ plotX: "index_run_cost", plotLegendOffset: 0 });
+    const nextX = X_OPTIONS.find((option) => option.key === input);
+    if (nextX !== undefined) {
+      setState({ plotX: nextX.field, plotLegendOffset: 0 });
       void persistPlotPins();
       return;
     }
-    if (input === "o") {
-      setState({ plotX: "output_price", plotLegendOffset: 0 });
-      void persistPlotPins();
-      return;
-    }
-    const nextY: Record<string, YField> = {
-      i: "intelligence",
-      c: "coding",
-      a: "agentic",
-      t: "speed",
-    };
-    const field = nextY[input];
-    if (field !== undefined) {
-      setState({ plotY: field, plotLegendOffset: 0 });
+    const nextY = Y_OPTIONS.find((option) => option.key === input);
+    if (nextY !== undefined) {
+      setState({ plotY: nextY.field, plotLegendOffset: 0 });
       void persistPlotPins();
     }
   });

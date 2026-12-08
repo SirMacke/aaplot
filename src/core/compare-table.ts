@@ -1,6 +1,12 @@
 import type { FreeModel } from "../api/schemas.js";
-import { modelValue } from "./metrics.js";
-import { formatCurrency, formatNumber, formatRelease } from "./models-table.js";
+import {
+  CAPABILITY_INDEXES,
+  capabilityIndex,
+  costPerTask,
+  intelligenceIndex,
+  modelValue,
+} from "./metrics.js";
+import { formatCurrency, formatNumber, formatRelease, formatValue } from "./models-table.js";
 
 export type CompareAlign = "left" | "right";
 export type CompareBetter = "higher" | "lower" | null;
@@ -10,8 +16,9 @@ export interface CompareMetric {
   label: string;
   better: CompareBetter;
   align: CompareAlign;
-  value: (model: FreeModel) => number | null;
-  display: (model: FreeModel) => string;
+  /** `floor` is the dataset's `valueFloor`; only the value row reads it. */
+  value: (model: FreeModel, floor: number | null) => number | null;
+  display: (model: FreeModel, floor: number | null) => string;
 }
 
 export interface CompareCell {
@@ -51,25 +58,19 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     label: "Intel",
     better: "higher",
     align: "right",
-    value: (model) => model.evaluations.artificial_analysis_intelligence_index,
-    display: (model) => formatNumber(model.evaluations.artificial_analysis_intelligence_index),
+    value: intelligenceIndex,
+    display: (model) => formatNumber(intelligenceIndex(model)),
   },
-  {
-    id: "code",
-    label: "Code",
-    better: "higher",
-    align: "right",
-    value: (model) => model.evaluations.artificial_analysis_coding_index,
-    display: (model) => formatNumber(model.evaluations.artificial_analysis_coding_index),
-  },
-  {
-    id: "agentic",
-    label: "Agentic",
-    better: "higher",
-    align: "right",
-    value: (model) => model.evaluations.artificial_analysis_agentic_index,
-    display: (model) => formatNumber(model.evaluations.artificial_analysis_agentic_index),
-  },
+  ...CAPABILITY_INDEXES.map(
+    (index): CompareMetric => ({
+      id: index.id,
+      label: index.label,
+      better: "higher",
+      align: "right",
+      value: (model) => capabilityIndex(model, index.key),
+      display: (model) => formatNumber(capabilityIndex(model, index.key)),
+    }),
+  ),
   {
     id: "speed",
     label: "Speed",
@@ -91,16 +92,16 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     label: "Value",
     better: "higher",
     align: "right",
-    value: (model) => modelValue(model),
-    display: (model) => formatNumber(modelValue(model)),
+    value: modelValue,
+    display: (model, floor) => formatValue(modelValue(model, floor)),
   },
   {
-    id: "idx_cost",
-    label: "Idx$",
+    id: "task_cost",
+    label: "$/task",
     better: "lower",
     align: "right",
-    value: (model) => model.artificial_analysis_intelligence_index_cost.total_cost,
-    display: (model) => formatCurrency(model.artificial_analysis_intelligence_index_cost.total_cost),
+    value: costPerTask,
+    display: (model) => formatCurrency(costPerTask(model)),
   },
   {
     id: "input_price",
@@ -152,15 +153,16 @@ export function winnerFlags(values: Array<number | null>, better: CompareBetter)
   return nums.map((value) => value !== null && value === best);
 }
 
-export function buildCompareRows(models: FreeModel[]): CompareRow[] {
+/** `floor` is `valueFloor` of the whole dataset, not of the compared models. */
+export function buildCompareRows(models: FreeModel[], floor: number | null): CompareRow[] {
   return COMPARE_METRICS.map((metric) => {
-    const values = models.map((model) => metric.value(model));
+    const values = models.map((model) => metric.value(model, floor));
     const winners = winnerFlags(values, metric.better);
     return {
       id: metric.id,
       label: metric.label,
       cells: models.map((model, index) => ({
-        text: metric.display(model),
+        text: metric.display(model, floor),
         winner: winners[index] ?? false,
         align: metric.align,
       })),
@@ -208,7 +210,12 @@ export function formatCompareCell(
   return `${body}${winner ? "★" : " "}`;
 }
 
-export function formatCompareTable(models: FreeModel[], width: number, offset = 0): string {
+export function formatCompareTable(
+  models: FreeModel[],
+  width: number,
+  floor: number | null,
+  offset = 0,
+): string {
   const { labelWidth, colWidth, visible } = compareLayout(width, models.length);
   const start = clampCompareOffset(offset, models.length, visible);
   const end = start + visible;
@@ -219,7 +226,7 @@ export function formatCompareTable(models: FreeModel[], width: number, offset = 
       .slice(start, end)
       .map((model) => formatCompareCell(model.slug, colWidth, false, "left"))
       .join("");
-  const rows = buildCompareRows(models).map((row) => {
+  const rows = buildCompareRows(models, floor).map((row) => {
     const label = `${row.label.padEnd(labelWidth)}${COMPARE_RULE}`;
     const cells = row.cells
       .slice(start, end)

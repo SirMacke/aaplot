@@ -1,15 +1,19 @@
           │kestrel-1       nimbus-omni     halcyon-pro
 Creator   │Kestrel Labs    Nimbus AI       Halcyon
 Intel     │           61.2            74.2★           70.6
-Code      │           52.4              69★           68.8
-Agentic   │           48.1            68.1★           64.3
+Eng       │           52.4              69★           68.8
+Finance   │           57.7            71.7★           69.1
+Legal     │           56.2            73.2★           68.6
+Health    │           56.7            71.7★           70.1
+Strategy  │           61.2            77.2★           71.6
+Econ      │           60.2            74.2★           71.6
 Speed     │            240★            150             165
 TTFT      │            0.5             0.5             0.5
-Value     │           19.7★            0.6             0.8
-Idx$      │           $3.1★           $130             $88
+Value     │            219★           11.8            15.7
+$/task    │          $0.28★           $6.3            $4.5
 In $/1M   │           $0.3★             $8              $4
 Out $/1M  │           $0.6★            $25           $12.5
 Release   │     2026-03-02      2026-03-30★     2026-02-02
 
 ★ best value in each row
-Data: Artificial Analysis — artificialanalysis.ai · Index v4.1 · synthetic demo data
+Data: Artificial Analysis — artificialanalysis.ai · Index v5 · synthetic demo data

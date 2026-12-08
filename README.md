@@ -40,20 +40,37 @@ aaplot --creator openai --min-quality 40 --cheap
 aaplot --help
 ```
 
-In the TUI: `1`–`4` jump Models / Plot / Compare / Media, `?` keybindings, `r` refresh (quota-aware; bypasses a fresh cache), `q` or `ctrl+c` quit.
+Filters, for the TUI and for `models` / `plot`:
+
+- `--creator <name>`: models from this creator.
+- `--min-quality <n>`: Intelligence Index of at least `n`. Index v5 scores run lower than v4: the top model is around 65.
+- `--max-cost <n>`: cost per task of at most `n` USD.
+- `--cheap`: cost per task at or below the median, the "cheap" half of the plot.
+
+Models without a measured cost are left out by `--max-cost` and `--cheap`.
+
+In the TUI: `1`–`4` jump Models / Plot / Compare / Media, `?` keybindings, `r` refresh (quota-aware; bypasses a fresh cache), `q` or `ctrl+c` quit. Models sorts with `i e v $ s d` (intel, eng, value, $/task, speed, date); Plot switches Y with `i e t` (intel, engineering, speed) and X with `$ o` (cost per task, output price).
 
 Pin models on Models (`p` / space) to drive both the Plot pin set and the Compare table. Compare marks the winner of each metric with ★.
 
 Braille plots need a VT-capable terminal. **Windows Terminal** and **VS Code** use braille automatically. Other Windows consoles and `TERM=dumb` fall back to ASCII; `--ascii` forces that everywhere.
+
+## What the numbers mean
+
+aaplot shows Artificial Analysis' Intelligence Index v5 and the data published with it.
+
+- **Intel** is the Intelligence Index. **Eng** is the Engineering Index, one of the six Capability Indexes published with v5. The other five (Finance, Legal, Health, Strategy, Econ) are in Compare, in the Models detail card and in `--json`. Artificial Analysis no longer publishes a Coding or an Agentic Index, so aaplot no longer shows them.
+- **$/task** is the cost of one Intelligence Index task in USD, the "Cost per Task" on the Artificial Analysis leaderboard. A full index run costs hundreds to thousands of dollars; that total is `index_run_cost` in `--json` and "index run" in the detail card.
+- **Value** is intelligence ÷ $/task. Only models in the upper half by intelligence get one: those at or above the median Intelligence Index of all models that have a cost. The rest show `—` and sort last. Without that floor the ranking is led by weak models that cost a fraction of a cent per task. The floor comes from the whole dataset, so filters do not change a model's value.
 
 ## Scripting (one-shot modes)
 
 Print and exit instead of opening the TUI. Each mode prints a plain-text view by default and JSON with `--json`. They share the TUI's cache and key, so a cached dataset costs no quota.
 
 ```
-aaplot models [--sort intel|code|value|cost|speed|release] [--top n] [--json]
-aaplot plot [--y intelligence|coding|agentic|speed] [--x index-run-cost|output-price]
-            [--sort intelligence|coding|agentic|speed|value] [--top n]
+aaplot models [--sort intel|eng|value|cost|speed|release] [--top n] [--json]
+aaplot plot [--y intelligence|engineering|speed] [--x task-cost|output-price]
+            [--sort intelligence|engineering|speed|value] [--top n]
             [--width n] [--height n] [--ascii] [--json]
 aaplot compare <slug> <slug>... [--json]
 ```
@@ -63,14 +80,14 @@ aaplot compare <slug> <slug>... [--json]
 ```
 aaplot models --demo --top 5
 aaplot models --creator openai --json | jq '.models[].slug'
-aaplot plot --y coding --x output-price
+aaplot plot --y engineering --x output-price
 aaplot compare gpt-5 claude-opus-4-7 --json
 ```
 
-- `models` defaults to value sort (intelligence ÷ index-run cost), all rows.
-- `plot` prints the quadrant chart with its full legend (default top 25 by intelligence). Colour is used only on a TTY and never when `NO_COLOR` is set. `--json` returns the plotted points, medians and each point's quadrant instead of the chart: `quadrant` is the display label, which follows the Y axis (`cheap + smart`, `cheap + fast`, …), and `quadrant_id` is a stable key for scripts, one of `cheap_high`, `pricey_high`, `cheap_low`, `pricey_low` (cheap = x at or below the median, high = y at or above it).
-- `compare` marks the best model per metric with ★; `--json` lists each metric's values and `winners`. An unknown slug exits 1.
-- JSON fields are flat snake_case (`intelligence_index`, `index_run_cost`, `price_1m_output_tokens`, …). Speed and latency are `mean_output_tokens_per_second` and `mean_time_to_first_token_seconds` (Artificial Analysis' 5-day means). Missing values are `null`, never 0. Every JSON document carries `attribution`, `source` (`demo` / `live` / `cache`), `index_version`, `updated_at` and `stale`.
+- `models` defaults to value sort (intelligence ÷ cost per task, upper half by intelligence; see above), all rows. `--sort cost` sorts by cost per task.
+- `plot` prints the quadrant chart with its full legend (default top 25 by intelligence). X is cost per task (`task-cost`, the default) or output price; Y is the Intelligence Index, the Engineering Index or speed. Colour is used only on a TTY and never when `NO_COLOR` is set. `--json` returns the plotted points, medians and each point's quadrant instead of the chart: `quadrant` is the display label, which follows the Y axis (`cheap + smart`, `cheap + fast`, …), and `quadrant_id` is a stable key for scripts, one of `cheap_high`, `pricey_high`, `cheap_low`, `pricey_low` (cheap = x at or below the median, high = y at or above it).
+- `compare` shows the Intelligence Index and all six Capability Indexes, and marks the best model per metric with ★; `--json` lists each metric's values and `winners`. An unknown slug exits 1 and suggests up to three close slugs: `unknown model slug: claude-opus (did you mean claude-opus-5, …?)`.
+- JSON fields are flat snake_case: `intelligence_index`, the six capability indexes (`engineering_index`, `finance_and_accounting_index`, `legal_index`, `healthcare_and_medical_index`, `strategy_and_ops_index`, `economics_index`), `value`, `cost_per_task`, `index_run_cost`, `price_1m_output_tokens`, …. `value` is `null` below the value floor, and a cost the API reports as exactly $0.00 (a placeholder for unmeasured models) is `null`. Speed and latency are `mean_output_tokens_per_second` and `mean_time_to_first_token_seconds` (Artificial Analysis' 5-day means). Missing values are `null`, never 0. Every JSON document carries `attribution`, `source` (`demo` / `live` / `cache`), `index_version`, `updated_at` and `stale`.
 - Exit codes: 0 success, 1 data or lookup error (no key, offline with no cache, unknown slug), 2 usage error.
 
 ## Data and attribution

@@ -1,7 +1,15 @@
 import type { FreeModel } from "../api/schemas.js";
 import { colorizeText } from "../core/creator-colors.js";
 import { computeOutstanding } from "../core/plot-highlights.js";
-import { median, modelValue } from "../core/metrics.js";
+import {
+  costPerTask,
+  engineeringIndex,
+  intelligenceIndex,
+  median,
+  modelValue,
+  toSignificant,
+  valueFloor,
+} from "../core/metrics.js";
 
 const BRAILLE_BASE = 0x2800;
 const CORNER_GAP = 2;
@@ -16,8 +24,11 @@ export interface PlotPoint {
   creator?: string;
 }
 
-export type YField = "intelligence" | "coding" | "agentic" | "speed";
-export type XField = "output_price" | "index_run_cost";
+export const Y_FIELDS = ["intelligence", "engineering", "speed"] as const;
+export type YField = (typeof Y_FIELDS)[number];
+/** `task_cost` is the cost of one Intelligence Index task. */
+export const X_FIELDS = ["task_cost", "output_price"] as const;
+export type XField = (typeof X_FIELDS)[number];
 export type SortField = "value" | YField;
 export type LegendSortField = "y" | "x" | "model";
 
@@ -147,7 +158,7 @@ function resolveOptions(options: QuadrantPlotOptions): ResolvedOptions {
     ascii: options.ascii ?? false,
     legendWidth: options.legendWidth ?? 31,
     cornerLabels: options.cornerLabels ?? DEFAULT_CORNER_LABELS,
-    xFormat: options.xFormat ?? ((value) => `$${compactNumber(value)}`),
+    xFormat: options.xFormat ?? formatPlotX,
     yFormat: options.yFormat ?? compactNumber,
     colorize: (options.colorize ?? false) && (options.ansi ?? true),
     ansi: options.ansi ?? true,
@@ -741,6 +752,11 @@ export interface ModelsPlotOptions {
   x?: XField;
   top?: number;
   sortBy?: SortField;
+  /**
+   * The dataset's `valueFloor`, for `sortBy: "value"`. Pass it when `models`
+   * is a filtered subset; defaults to the floor of the models given.
+   */
+  valueFloor?: number | null;
   logX?: boolean;
   ascii?: boolean;
   colorize?: boolean;
@@ -779,19 +795,13 @@ const Y_FIELD_SPECS: Record<YField, YFieldSpec> = {
     label: "Intelligence Index",
     high: "smart",
     low: "weaker",
-    value: (model) => model.evaluations.artificial_analysis_intelligence_index,
+    value: intelligenceIndex,
   },
-  coding: {
-    label: "Coding Index",
-    high: "strong coder",
-    low: "weaker coder",
-    value: (model) => model.evaluations.artificial_analysis_coding_index,
-  },
-  agentic: {
-    label: "Agentic Index",
-    high: "agentic",
-    low: "less agentic",
-    value: (model) => model.evaluations.artificial_analysis_agentic_index,
+  engineering: {
+    label: "Engineering Index",
+    high: "strong",
+    low: "weaker",
+    value: engineeringIndex,
   },
   speed: {
     label: "speed (tok/s)",
@@ -802,28 +812,27 @@ const Y_FIELD_SPECS: Record<YField, YFieldSpec> = {
 };
 
 const OUTPUT_X_LABEL = "$/1M output tokens";
-const INDEX_RUN_X_LABEL = "index run cost (USD)";
+const TASK_COST_X_LABEL = "cost per task (USD)";
 
 function xLabelFor(field: XField): string {
-  return field === "index_run_cost" ? INDEX_RUN_X_LABEL : OUTPUT_X_LABEL;
+  return field === "task_cost" ? TASK_COST_X_LABEL : OUTPUT_X_LABEL;
 }
 
 function xValueFor(model: FreeModel, field: XField): number | null {
-  return field === "index_run_cost"
-    ? model.artificial_analysis_intelligence_index_cost.total_cost
-    : model.pricing.price_1m_output_tokens;
+  return field === "task_cost" ? costPerTask(model) : model.pricing.price_1m_output_tokens;
 }
 
-function sortValue(sortBy: SortField, model: FreeModel): number | null {
-  if (sortBy === "value") return modelValue(model);
+function sortValue(sortBy: SortField, model: FreeModel, floor: number | null): number | null {
+  if (sortBy === "value") return modelValue(model, floor);
   return Y_FIELD_SPECS[sortBy].value(model);
 }
 
 export function modelsToPoints(models: FreeModel[], options: ModelsPlotOptions = {}): ModelPointInfo {
   const yField = options.y ?? "intelligence";
-  const xField = options.x ?? "index_run_cost";
+  const xField = options.x ?? "task_cost";
   const spec = Y_FIELD_SPECS[yField];
   const sortBy = options.sortBy ?? "value";
+  const floor = options.valueFloor !== undefined ? options.valueFloor : valueFloor(models);
   const top = options.top ?? 25;
   const logX = options.logX ?? true;
   const xLabel = xLabelFor(xField);
@@ -844,9 +853,12 @@ export function modelsToPoints(models: FreeModel[], options: ModelsPlotOptions =
   const omitted = models.length - candidates.length;
 
   const sorted = [...candidates].sort((a, b) => {
-    const aValue = sortValue(sortBy, a.model);
-    const bValue = sortValue(sortBy, b.model);
+    const aValue = sortValue(sortBy, a.model, floor);
+    const bValue = sortValue(sortBy, b.model, floor);
     if (aValue !== null && bValue !== null && aValue !== bValue) return bValue - aValue;
+    // Models without a sort value (below the value floor) go after those with one.
+    if (aValue === null && bValue !== null) return 1;
+    if (aValue !== null && bValue === null) return -1;
     return b.y - a.y || a.x - b.x;
   });
 
@@ -892,15 +904,16 @@ export function modelsToPoints(models: FreeModel[], options: ModelsPlotOptions =
   };
 }
 
-function formatPlotX(value: number, xField: XField): string {
-  return xField === "index_run_cost" ? `$${compactNumber(value)}` : `$${compactNumber(value)}`;
+/** Two significant figures below ten cents, so a $0.0051 task is not "$0.01". */
+function formatPlotX(value: number): string {
+  if (value > 0 && value < 0.1) return `$${toSignificant(value, 2)}`;
+  return `$${compactNumber(value)}`;
 }
 
 export function renderModelsQuadrant(
   models: FreeModel[],
   options: ModelsPlotOptions = {},
 ): { text: string; legend: LegendPageInfo } {
-  const xField = options.x ?? "index_run_cost";
   const info = modelsToPoints(models, options);
   const result = renderQuadrantDetailed(info.points, {
     width: options.width ?? 60,
@@ -914,7 +927,7 @@ export function renderModelsQuadrant(
     ...(options.ansi !== undefined ? { ansi: options.ansi } : {}),
     cornerLabels: info.cornerLabels,
     outstanding: info.outstanding,
-    xFormat: (value) => formatPlotX(value, xField),
+    xFormat: formatPlotX,
     ...(options.legendOffset !== undefined ? { legendOffset: options.legendOffset } : {}),
     ...(options.legendSort !== undefined ? { legendSort: options.legendSort } : {}),
     ...(options.legendSortAsc !== undefined ? { legendSortAsc: options.legendSortAsc } : {}),

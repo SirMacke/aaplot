@@ -39,7 +39,10 @@ const TAB_SECTIONS: Record<TabId, readonly HelpSection[]> = {
     },
     {
       title: "Sort",
-      bindings: [["i c v $ s d", "intel / code / value / idx$ / speed / date"]],
+      bindings: [
+        ["i e v $ s d", "intel / eng / value / $/task / speed / date"],
+        ["value", "intelligence ÷ $/task, upper half by intelligence"],
+      ],
     },
     {
       title: "Pins (Plot + Compare)",
@@ -61,8 +64,8 @@ const TAB_SECTIONS: Record<TabId, readonly HelpSection[]> = {
     {
       title: "Axes",
       bindings: [
-        ["i c a t", "Y: intel / coding / agentic / speed"],
-        ["$ o", "X: index-run cost / output price"],
+        ["i e t", "Y: intel / engineering / speed"],
+        ["$ o", "X: cost per task / output price"],
       ],
     },
     {

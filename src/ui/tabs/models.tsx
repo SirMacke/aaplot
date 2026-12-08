@@ -2,6 +2,16 @@ import { Box, Text, useInput } from "ink";
 import React from "react";
 import type { FreeModel } from "../../api/schemas.js";
 import {
+  CAPABILITY_INDEXES,
+  capabilityIndex,
+  costPerTask,
+  engineeringIndex,
+  indexRunCost,
+  intelligenceIndex,
+  modelValue,
+  valueFloor,
+} from "../../core/metrics.js";
+import {
   MODEL_COL_WIDTH,
   MODEL_SORT_KEYS,
   activeFilterLabels,
@@ -11,6 +21,7 @@ import {
   formatNumber,
   formatRelease,
   formatSortStatus,
+  formatValue,
   modelTableLayout,
   prepareModelTable,
   type ModelSortField,
@@ -38,16 +49,10 @@ function truncate(text: string, max: number): string {
   return `${text.slice(0, max - 1)}…`;
 }
 
-function DetailCard(props: { model: FreeModel }) {
+function DetailCard(props: { model: FreeModel; valueFloor: number | null }) {
   const model = props.model;
-  const value = formatNumber(
-    model.evaluations.artificial_analysis_intelligence_index !== null &&
-      model.artificial_analysis_intelligence_index_cost.total_cost !== null &&
-      model.artificial_analysis_intelligence_index_cost.total_cost > 0
-      ? model.evaluations.artificial_analysis_intelligence_index /
-          model.artificial_analysis_intelligence_index_cost.total_cost
-      : null,
-  );
+  const value = formatValue(modelValue(model, props.valueFloor));
+  const [, ...otherIndexes] = CAPABILITY_INDEXES;
   return (
     <Box flexDirection="column" borderStyle="round" paddingX={1} marginBottom={1}>
       <Text bold>{model.name}</Text>
@@ -56,12 +61,20 @@ function DetailCard(props: { model: FreeModel }) {
       </Text>
       <Text> </Text>
       <Text>
-        release {formatRelease(model.release_date)} · intel {formatNumber(model.evaluations.artificial_analysis_intelligence_index)} · code{" "}
-        {formatNumber(model.evaluations.artificial_analysis_coding_index)} · agentic{" "}
-        {formatNumber(model.evaluations.artificial_analysis_agentic_index)}
+        release {formatRelease(model.release_date)} · intel {formatNumber(intelligenceIndex(model))} · eng{" "}
+        {formatNumber(engineeringIndex(model))}
       </Text>
       <Text>
-        value {value} · index-run cost {formatCurrency(model.artificial_analysis_intelligence_index_cost.total_cost)}
+        {otherIndexes
+          .map(
+            (index) =>
+              `${index.label.toLowerCase()} ${formatNumber(capabilityIndex(model, index.key))}`,
+          )
+          .join(" · ")}
+      </Text>
+      <Text>
+        value {value} · cost/task {formatCurrency(costPerTask(model))} · index run{" "}
+        {formatCurrency(indexRunCost(model))}
       </Text>
       <Text>
         input {formatCurrency(model.pricing.price_1m_input_tokens)} · output{" "}
@@ -75,9 +88,8 @@ function DetailCard(props: { model: FreeModel }) {
         {formatNumber(model.performance_v3.mean_time_to_first_token_seconds, 2)}s
       </Text>
       <Text> </Text>
-      <Text>{horizontalBar("intel", model.evaluations.artificial_analysis_intelligence_index)}</Text>
-      <Text>{horizontalBar("code", model.evaluations.artificial_analysis_coding_index)}</Text>
-      <Text>{horizontalBar("agentic", model.evaluations.artificial_analysis_agentic_index)}</Text>
+      <Text>{horizontalBar("intel", intelligenceIndex(model))}</Text>
+      <Text>{horizontalBar("eng", engineeringIndex(model))}</Text>
       <Text>
         {horizontalBar(
           "speed",
@@ -92,7 +104,7 @@ function DetailCard(props: { model: FreeModel }) {
 
 const SORT_KEY_MAP: Record<string, ModelSortField> = {
   i: "intel",
-  c: "code",
+  e: "eng",
   v: "value",
   $: "cost",
   s: "speed",
@@ -102,6 +114,7 @@ const SORT_KEY_MAP: Record<string, ModelSortField> = {
 export function ModelsTab(props: ModelsTabProps) {
   const plotPins = useAppState().plotPins;
   const narrow = isNarrow(props.width);
+  const floor = React.useMemo(() => valueFloor(props.models), [props.models]);
   const rows = prepareModelTable(props.models, props.filters, props.sort, props.sortAsc);
   const selectedIndex = rows.length === 0 ? 0 : Math.min(props.selectedIndex, rows.length - 1);
   const selected = rows[selectedIndex] ?? null;
@@ -191,7 +204,7 @@ export function ModelsTab(props: ModelsTabProps) {
     `${"Slug".padEnd(slugWidth)}` +
     formatColumnHeader("intel", props.sort, props.sortAsc) +
     gap +
-    (narrow ? "" : formatColumnHeader("code", props.sort, props.sortAsc) + gap) +
+    (narrow ? "" : formatColumnHeader("eng", props.sort, props.sortAsc) + gap) +
     formatColumnHeader("value", props.sort, props.sortAsc) +
     gap +
     (narrow ? "" : formatColumnHeader("cost", props.sort, props.sortAsc) + gap) +
@@ -222,17 +235,10 @@ export function ModelsTab(props: ModelsTabProps) {
             const rowIndex = viewStart + index;
             const marker = rowIndex === selectedIndex ? "▶" : " ";
             const pin = plotPins.includes(model.slug) ? "*" : " ";
-            const intel = formatNumber(model.evaluations.artificial_analysis_intelligence_index);
-            const code = formatNumber(model.evaluations.artificial_analysis_coding_index);
-            const value = formatNumber(
-              model.evaluations.artificial_analysis_intelligence_index !== null &&
-                model.artificial_analysis_intelligence_index_cost.total_cost !== null &&
-                model.artificial_analysis_intelligence_index_cost.total_cost > 0
-                ? model.evaluations.artificial_analysis_intelligence_index /
-                    model.artificial_analysis_intelligence_index_cost.total_cost
-                : null,
-            );
-            const cost = formatCurrency(model.artificial_analysis_intelligence_index_cost.total_cost);
+            const intel = formatNumber(intelligenceIndex(model));
+            const eng = formatNumber(engineeringIndex(model));
+            const value = formatValue(modelValue(model, floor));
+            const cost = formatCurrency(costPerTask(model));
             const speed = formatNumber(model.performance_v3.mean_output_tokens_per_second, 0);
             const release = formatRelease(model.release_date);
             const line =
@@ -242,7 +248,7 @@ export function ModelsTab(props: ModelsTabProps) {
                 : "") +
               `${truncate(model.slug, slugWidth - 1).padEnd(slugWidth)}` +
               `${intel.padStart(MODEL_COL_WIDTH.intel)}${gap}` +
-              `${narrow ? "" : `${code.padStart(MODEL_COL_WIDTH.code)}${gap}`}` +
+              `${narrow ? "" : `${eng.padStart(MODEL_COL_WIDTH.eng)}${gap}`}` +
               `${value.padStart(MODEL_COL_WIDTH.value)}${gap}` +
               `${narrow ? "" : `${cost.padStart(MODEL_COL_WIDTH.cost)}${gap}`}` +
               `${narrow ? "" : `${speed.padStart(MODEL_COL_WIDTH.speed)}${gap}`}` +
@@ -262,7 +268,9 @@ export function ModelsTab(props: ModelsTabProps) {
           </Text>
         ) : null}
       </Box>
-      {props.detailOpen && selected !== null ? <DetailCard model={selected} /> : null}
+      {props.detailOpen && selected !== null ? (
+        <DetailCard model={selected} valueFloor={floor} />
+      ) : null}
     </Box>
   );
 }

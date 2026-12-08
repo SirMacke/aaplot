@@ -36,7 +36,7 @@ function seedDemo() {
   const data: ModelsData = {
     models: demoModels(),
     rateLimit: { limit: 100, remaining: 96, reset: Math.floor(now / 1000) + 86_400 },
-    indexVersion: 4.1,
+    indexVersion: 5,
     storedAt: now,
     fromCache: false,
     stale: false,

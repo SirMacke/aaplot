@@ -1,6 +1,6 @@
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { YField, XField } from "../render/plot.js";
+import { X_FIELDS, Y_FIELDS, type XField, type YField } from "../render/plot.js";
 
 export const PLOT_PINS_FILE = "plot-pins.json";
 export const PLOT_PRESETS_FILE = "plot-presets.json";
@@ -20,6 +20,23 @@ export interface PlotPreset {
 }
 
 export type PlotPresetsData = Record<string, PlotPreset>;
+
+/**
+ * Axes saved by 0.0.3 can name fields that no longer exist. The Coding and
+ * Agentic indexes were retired with Intelligence Index v5 and the X axis moved
+ * from index-run cost to cost per task, so those map to their successors;
+ * anything else unknown is dropped and the plot keeps its current axis.
+ */
+export function savedYField(value: unknown): YField | undefined {
+  if (value === "coding") return "engineering";
+  if (value === "agentic") return "intelligence";
+  return Y_FIELDS.find((field) => field === value);
+}
+
+export function savedXField(value: unknown): XField | undefined {
+  if (value === "index_run_cost") return "task_cost";
+  return X_FIELDS.find((field) => field === value);
+}
 
 export function normalizePlotPins(slugs: string[]): string[] {
   const seen = new Set<string>();
@@ -53,11 +70,13 @@ export class PlotPinStore {
     try {
       const raw = JSON.parse(await readFile(this.pinsPath(), "utf8")) as PlotPinsData;
       if (!Array.isArray(raw.slugs)) return null;
+      const yField = savedYField(raw.yField);
+      const xField = savedXField(raw.xField);
       return {
         slugs: normalizePlotPins(raw.slugs.filter((slug) => typeof slug === "string")),
         savedAt: typeof raw.savedAt === "string" ? raw.savedAt : new Date().toISOString(),
-        ...(raw.yField !== undefined ? { yField: raw.yField } : {}),
-        ...(raw.xField !== undefined ? { xField: raw.xField } : {}),
+        ...(yField !== undefined ? { yField } : {}),
+        ...(xField !== undefined ? { xField } : {}),
       };
     } catch {
       return null;
@@ -85,10 +104,12 @@ export class PlotPinStore {
       const presets: PlotPresetsData = {};
       for (const [name, preset] of Object.entries(raw)) {
         if (!Array.isArray(preset?.slugs)) continue;
+        const y = savedYField(preset.y);
+        const x = savedXField(preset.x);
         presets[name] = {
           slugs: normalizePlotPins(preset.slugs.filter((slug) => typeof slug === "string")),
-          ...(preset.y !== undefined ? { y: preset.y } : {}),
-          ...(preset.x !== undefined ? { x: preset.x } : {}),
+          ...(y !== undefined ? { y } : {}),
+          ...(x !== undefined ? { x } : {}),
         };
       }
       return presets;

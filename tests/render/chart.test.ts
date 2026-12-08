@@ -16,6 +16,6 @@ describe("horizontalBar", () => {
   });
 
   it("renders a placeholder for null values", () => {
-    expect(horizontalBar("code", null)).toContain("—");
+    expect(horizontalBar("eng", null)).toContain("—");
   });
 });

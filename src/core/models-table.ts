@@ -1,19 +1,32 @@
 import type { FreeModel } from "../api/schemas.js";
-import { median, modelValue } from "./metrics.js";
+import {
+  costPerTask,
+  engineeringIndex,
+  intelligenceIndex,
+  median,
+  modelValue,
+  toSignificant,
+  valueFloor,
+} from "./metrics.js";
 
-export type ModelSortField = "intel" | "code" | "value" | "cost" | "speed" | "release";
+export type ModelSortField = "intel" | "eng" | "value" | "cost" | "speed" | "release";
 
 export interface ModelTableFilters {
   query: string;
   creator: string | null;
   minQuality: number | null;
+  /** Highest cost per Intelligence Index task, in USD. */
   maxCost: number | null;
+  /** Only models at or below the median cost per task. */
   cheap: boolean;
 }
 
+/** One line for footers and help: what the value column means. */
+export const VALUE_DEFINITION = "value = intelligence ÷ $/task, upper half by intelligence";
+
 export const MODEL_SORT_FIELDS: readonly ModelSortField[] = [
   "intel",
-  "code",
+  "eng",
   "value",
   "cost",
   "speed",
@@ -22,16 +35,16 @@ export const MODEL_SORT_FIELDS: readonly ModelSortField[] = [
 
 export const MODEL_SORT_LABELS: Record<ModelSortField, string> = {
   intel: "intel",
-  code: "code",
+  eng: "eng",
   value: "value",
-  cost: "idx$",
+  cost: "$/task",
   speed: "speed",
   release: "release",
 };
 
 export const MODEL_SORT_KEYS: Record<ModelSortField, string> = {
   intel: "i",
-  code: "c",
+  eng: "e",
   value: "v",
   cost: "$",
   speed: "s",
@@ -40,9 +53,9 @@ export const MODEL_SORT_KEYS: Record<ModelSortField, string> = {
 
 export const MODEL_COLUMN_HEADERS: Record<ModelSortField, string> = {
   intel: "Intel",
-  code: "Code",
+  eng: "Eng",
   value: "Value",
-  cost: "Idx$",
+  cost: "$/task",
   speed: "Speed",
   release: "Date",
 };
@@ -52,16 +65,16 @@ export const MODEL_SORT_DESCRIPTIONS: Record<
   { desc: string; asc: string }
 > = {
   intel: { desc: "highest intel", asc: "lowest intel" },
-  code: { desc: "highest code", asc: "lowest code" },
+  eng: { desc: "highest eng", asc: "lowest eng" },
   value: { desc: "best value", asc: "worst value" },
-  cost: { desc: "lowest idx$", asc: "highest idx$" },
+  cost: { desc: "lowest $/task", asc: "highest $/task" },
   speed: { desc: "fastest", asc: "slowest" },
   release: { desc: "newest", asc: "oldest" },
 };
 
 export const MODEL_COL_WIDTH: Record<ModelSortField, number> = {
   intel: 7,
-  code: 7,
+  eng: 7,
   value: 8,
   cost: 8,
   speed: 8,
@@ -99,22 +112,6 @@ export function columnGap(): string {
   return " ";
 }
 
-function outputPrice(model: FreeModel): number | null {
-  return model.pricing.price_1m_output_tokens;
-}
-
-function totalCost(model: FreeModel): number | null {
-  return model.artificial_analysis_intelligence_index_cost.total_cost;
-}
-
-function intelligence(model: FreeModel): number | null {
-  return model.evaluations.artificial_analysis_intelligence_index;
-}
-
-function coding(model: FreeModel): number | null {
-  return model.evaluations.artificial_analysis_coding_index;
-}
-
 function speed(model: FreeModel): number | null {
   return model.performance_v3.mean_output_tokens_per_second;
 }
@@ -125,16 +122,21 @@ function releaseTimestamp(model: FreeModel): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function sortKey(model: FreeModel, field: ModelSortField): number | null {
+/** `floor` is the dataset's `valueFloor`; only the value sort reads it. */
+export function sortKey(
+  model: FreeModel,
+  field: ModelSortField,
+  floor: number | null,
+): number | null {
   switch (field) {
     case "intel":
-      return intelligence(model);
-    case "code":
-      return coding(model);
+      return intelligenceIndex(model);
+    case "eng":
+      return engineeringIndex(model);
     case "value":
-      return modelValue(model);
+      return modelValue(model, floor);
     case "cost":
-      return totalCost(model);
+      return costPerTask(model);
     case "speed":
       return speed(model);
     case "release":
@@ -143,8 +145,8 @@ export function sortKey(model: FreeModel, field: ModelSortField): number | null 
 }
 
 function cheapThreshold(models: FreeModel[]): number | null {
-  const prices = models.map(outputPrice).filter((value): value is number => value !== null);
-  return median(prices);
+  const costs = models.map(costPerTask).filter((value): value is number => value !== null);
+  return median(costs);
 }
 
 export function filterModels(models: FreeModel[], filters: ModelTableFilters): FreeModel[] {
@@ -155,16 +157,16 @@ export function filterModels(models: FreeModel[], filters: ModelTableFilters): F
   return models.filter((model) => {
     if (creator !== null && !model.model_creator.name.toLowerCase().includes(creator)) return false;
     if (filters.minQuality !== null) {
-      const intel = intelligence(model);
+      const intel = intelligenceIndex(model);
       if (intel === null || intel < filters.minQuality) return false;
     }
     if (filters.maxCost !== null) {
-      const cost = totalCost(model);
+      const cost = costPerTask(model);
       if (cost === null || cost > filters.maxCost) return false;
     }
     if (threshold !== null) {
-      const price = outputPrice(model);
-      if (price === null || price > threshold) return false;
+      const cost = costPerTask(model);
+      if (cost === null || cost > threshold) return false;
     }
     if (query !== "") {
       const haystack = `${model.name} ${model.slug} ${model.model_creator.name}`.toLowerCase();
@@ -174,15 +176,22 @@ export function filterModels(models: FreeModel[], filters: ModelTableFilters): F
   });
 }
 
+/**
+ * `floor` must come from the whole dataset (`valueFloor`) when `models` is a
+ * filtered subset; it defaults to the floor of the models given.
+ */
 export function sortModels(
   models: FreeModel[],
   field: ModelSortField,
   ascending = false,
+  floor: number | null = valueFloor(models),
 ): FreeModel[] {
-  const direction = ascending ? 1 : -1;
+  // The default (descending) order is best first; for cost, best is cheapest.
+  const bestFirst = field === "cost" ? 1 : -1;
+  const direction = ascending ? -bestFirst : bestFirst;
   return [...models].sort((left, right) => {
-    const leftKey = sortKey(left, field);
-    const rightKey = sortKey(right, field);
+    const leftKey = sortKey(left, field, floor);
+    const rightKey = sortKey(right, field, floor);
     if (leftKey !== null && rightKey !== null && leftKey !== rightKey) {
       return (leftKey - rightKey) * direction;
     }
@@ -198,7 +207,7 @@ export function prepareModelTable(
   sort: ModelSortField,
   ascending = false,
 ): FreeModel[] {
-  return sortModels(filterModels(models, filters), sort, ascending);
+  return sortModels(filterModels(models, filters), sort, ascending, valueFloor(models));
 }
 
 export function formatNumber(value: number | null, digits = 1): string {
@@ -207,10 +216,19 @@ export function formatNumber(value: number | null, digits = 1): string {
   return trimZeros(value.toFixed(digits));
 }
 
+/** Three significant figures, so a small value never collapses to "0". */
+export function formatValue(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  if (Math.abs(value) >= 1000) return formatNumber(value);
+  return toSignificant(value, 3);
+}
+
 export function formatCurrency(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
   if (value >= 100) return `$${trimZeros(value.toFixed(0))}`;
   if (value >= 10) return `$${trimZeros(value.toFixed(1))}`;
+  // Below ten cents two decimals lose the number: $0.0051 would print as $0.01.
+  if (value > 0 && value < 0.1) return `$${toSignificant(value, 2)}`;
   return `$${trimZeros(value.toFixed(2))}`;
 }
 

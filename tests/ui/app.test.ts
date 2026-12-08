@@ -11,6 +11,17 @@ import { DataService } from "../../src/core/data.js";
 import App from "../../src/ui/app.js";
 import { getState, resetState, setState } from "../../src/ui/store.js";
 
+// The app loads saved pins on start and saves them on every axis or pin key.
+// Both go to the real user config dir, so the tests replace them: a run must
+// not read or rewrite the developer's own plot-pins.json.
+vi.mock("../../src/ui/pin-persistence.js", () => ({
+  loadSavedPlotPins: async () => {},
+  persistPlotPins: async () => {},
+  loadPlotPresets: async () => ({}),
+  savePlotPreset: async () => {},
+  applyPlotPreset: async () => {},
+}));
+
 const mounts: Array<() => void> = [];
 
 afterEach(() => {
@@ -59,6 +70,66 @@ describe("App shell", () => {
     await waitForFrame(stdout, "Models");
     stdin.write("\t");
     await waitForFrame(stdout, "intel vs");
+  });
+
+  it("shows the engineering index and cost per task in the models table", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "34/34");
+    const header = lastFrame(stdout)
+      .split("\n")
+      .find((line) => line.includes("Slug"));
+    expect(header).toMatch(/Intel\s+Eng\s+Value\s+\$\/task\s+Speed\s/);
+    expect(lastFrame(stdout)).not.toContain("Code");
+    expect(lastFrame(stdout)).toContain("sort: i e v $ s d");
+
+    stdin.write("e");
+    await waitForFrame(stdout, "sorted by eng ↓ (highest eng)");
+    stdin.write("v");
+    await waitForFrame(stdout, "sorted by value ↓ (best value)");
+    // kestrel-1 leads on value: 61.2 ÷ $0.28 per task.
+    const first = lastFrame(stdout)
+      .split("\n")
+      .find((line) => line.includes("▶"));
+    expect(first).toMatch(/kestrel-1\s+61\.2\s+52\.4\s+219\s+\$0\.28\s/);
+  });
+
+  it("opens a detail card with intel, the six capability indexes and both costs", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    // Default sort is newest first: lumen-forge-x2.
+    await waitForFrame(stdout, "34/34");
+    stdin.write("\r");
+    await waitForFrame(stdout, "enter or esc close");
+    const frame = lastFrame(stdout);
+    expect(frame).toContain("Lumen Forge X2");
+    expect(frame).toContain("release 2026-06-11 · intel 77.9 · eng 74.1");
+    expect(frame).toContain("finance 74.4 · legal 72.9 · health 73.4 · strategy 77.9 · econ 76.9");
+    expect(frame).toContain("value 7.08 · cost/task $11 · index run $9350");
+    expect(frame).not.toContain("agentic");
+    expect(frame).not.toMatch(/\bcode\b/);
+  });
+
+  it("switches the plot Y axis to engineering with e", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "34/34");
+    stdin.write("2");
+    await waitForFrame(stdout, "intel vs $/task (log X, top 25 by intel)");
+    expect(lastFrame(stdout)).toContain("cost per task (USD)");
+    expect(lastFrame(stdout)).not.toContain("coding");
+    expect(lastFrame(stdout)).not.toContain("agentic");
+
+    stdin.write("e");
+    await waitForFrame(stdout, "engineering vs $/task");
+    expect(lastFrame(stdout)).toContain("Engineering Index vs cost per task (USD)");
+    expect(getState().plotY).toBe("engineering");
+
+    stdin.write("o");
+    await waitForFrame(stdout, "engineering vs output $");
+    stdin.write("$");
+    await waitForFrame(stdout, "engineering vs $/task");
+    expect(getState().plotX).toBe("task_cost");
   });
 
   it("toggles the help overlay with ?", async () => {
@@ -180,6 +251,24 @@ describe("App shell", () => {
     expect(frame).toContain("Intel");
     expect(frame).toContain("★");
     expect(frame).toContain("2 pinned");
+    for (const label of ["Eng", "Finance", "Legal", "Health", "Strategy", "Econ", "$/task"]) {
+      expect(frame).toContain(label);
+    }
+    expect(frame).not.toContain("Agentic");
+    expect(frame).not.toContain("Idx$");
+  });
+
+  it("gives a compared model below the value floor a dash, not a zero", async () => {
+    const { stdout } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "Models");
+    await vi.waitFor(() => {
+      setState({ plotPins: ["kestrel-flash", "kestrel-1-max"], tab: "compare" });
+      expect(lastFrame(stdout)).toContain("kestrel-flash");
+    });
+    const lines = lastFrame(stdout).split("\n");
+    expect(lines.find((line) => line.startsWith("Value"))).toMatch(/Value\s+│\s+—\s+15\s*$/);
+    expect(lines.find((line) => line.startsWith("$/task"))).toMatch(/\$0\.072★\s+\$4\.8\s*$/);
   });
 
   it("keeps loaded arenas when models refresh", async () => {
