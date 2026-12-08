@@ -8,6 +8,7 @@ import { ApiError } from "../../src/api/client.js";
 import { demoArenas, demoModels } from "../../src/api/demo.js";
 import { KeyStore } from "../../src/core/config.js";
 import { DataService } from "../../src/core/data.js";
+import { stripAnsi } from "../../src/core/oneshot.js";
 import App from "../../src/ui/app.js";
 import { getState, resetState, setState } from "../../src/ui/store.js";
 
@@ -92,6 +93,29 @@ describe("App shell", () => {
       .split("\n")
       .find((line) => line.includes("▶"));
     expect(first).toMatch(/kestrel-1\s+61\.2\s+52\.4\s+219\s+\$0\.28\s/);
+  });
+
+  it("right-aligns the models table headers over their right-aligned values", async () => {
+    const { stdout } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "35/35");
+    const lines = stripAnsi(lastFrame(stdout)).split("\n");
+    const header = lines.find((line) => line.includes("Slug")) ?? "";
+    const row = lines.find((line) => line.includes("lumen-forge-x2")) ?? "";
+    const endOf = (line: string, text: string) => line.indexOf(text) + text.length;
+    // The default sort is by date, so that header carries the arrow.
+    for (const [label, value] of [
+      ["Intel", "77.9"],
+      ["Eng", "74.1"],
+      ["Value", "7.08"],
+      ["$/task", "$11"],
+      ["Speed", "95"],
+      ["Date↓", "2026-06-11"],
+    ] as const) {
+      expect(header).toContain(label);
+      expect(row).toContain(value);
+      expect(endOf(header, label), label).toBe(endOf(row, value));
+    }
   });
 
   it("opens a detail card with intel, the six capability indexes and both costs", async () => {

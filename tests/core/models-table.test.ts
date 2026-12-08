@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { demoModels } from "../../src/api/demo.js";
 import {
+  MODEL_COLUMN_HEADERS,
+  MODEL_COL_WIDTH,
+  MODEL_SORT_FIELDS,
   activeFilterLabels,
   filterModels,
   formatColumnHeader,
@@ -180,6 +183,19 @@ describe("formatColumnHeader", () => {
     expect(header).toContain("\x1b[1m");
     expect(header).toContain("Intel↓");
     expect(header).toContain("\x1b[22m");
+  });
+
+  it("right-aligns every label in its column, as the values under it are", () => {
+    const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
+    for (const field of MODEL_SORT_FIELDS) {
+      const other = field === "intel" ? "eng" : "intel";
+      const label = MODEL_COLUMN_HEADERS[field];
+      const width = MODEL_COL_WIDTH[field];
+      expect(formatColumnHeader(field, other, false)).toBe(label.padStart(width));
+      // The active column's arrow is part of the right-aligned text.
+      expect(plain(formatColumnHeader(field, field, false))).toBe(`${label}↓`.padStart(width));
+      expect(plain(formatColumnHeader(field, field, true))).toBe(`${label}↑`.padStart(width));
+    }
   });
 });
 

@@ -90,7 +90,10 @@ export function formatSortStatus(sort: ModelSortField, ascending: boolean): stri
   return `${MODEL_SORT_LABELS[sort]} ${arrow} (${hint})`;
 }
 
-/** Bold label + arrow on the active sort column; fixed width includes the arrow. */
+/**
+ * Bold label + arrow on the active sort column; fixed width includes the arrow.
+ * Right-aligned like the values under it: every sortable column is.
+ */
 export function formatColumnHeader(
   field: ModelSortField,
   activeSort: ModelSortField,
@@ -98,14 +101,9 @@ export function formatColumnHeader(
 ): string {
   const label = MODEL_COLUMN_HEADERS[field];
   const width = MODEL_COL_WIDTH[field];
-  const alignStart = field !== "value" && field !== "cost";
-  if (field !== activeSort) {
-    return alignStart ? label.padEnd(width) : label.padStart(width);
-  }
+  if (field !== activeSort) return label.padStart(width);
   const arrow = ascending ? "↑" : "↓";
-  const text = `${label}${arrow}`;
-  const padded = alignStart ? text.padEnd(width) : text.padStart(width);
-  return `${HEADER_BOLD_ON}${padded}${HEADER_BOLD_OFF}`;
+  return `${HEADER_BOLD_ON}${`${label}${arrow}`.padStart(width)}${HEADER_BOLD_OFF}`;
 }
 
 export function columnGap(): string {
