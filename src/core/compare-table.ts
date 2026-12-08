@@ -6,7 +6,13 @@ import {
   intelligenceIndex,
   modelValue,
 } from "./metrics.js";
-import { formatCurrency, formatNumber, formatRelease, formatValue } from "./models-table.js";
+import {
+  formatCurrency,
+  formatNumber,
+  formatPrice,
+  formatRelease,
+  formatValue,
+} from "./models-table.js";
 
 export type CompareAlign = "left" | "right";
 export type CompareBetter = "higher" | "lower" | null;
@@ -109,7 +115,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     better: "lower",
     align: "right",
     value: (model) => model.pricing.price_1m_input_tokens,
-    display: (model) => formatCurrency(model.pricing.price_1m_input_tokens),
+    display: (model) => formatPrice(model.pricing.price_1m_input_tokens),
   },
   {
     id: "output_price",
@@ -117,7 +123,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     better: "lower",
     align: "right",
     value: (model) => model.pricing.price_1m_output_tokens,
-    display: (model) => formatCurrency(model.pricing.price_1m_output_tokens),
+    display: (model) => formatPrice(model.pricing.price_1m_output_tokens),
   },
   {
     id: "release",

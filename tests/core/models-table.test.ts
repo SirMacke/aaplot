@@ -9,6 +9,7 @@ import {
   formatColumnHeader,
   formatCurrency,
   formatNumber,
+  formatPrice,
   formatSortStatus,
   formatValue,
   modelTableLayout,
@@ -210,6 +211,16 @@ describe("formatNumber", () => {
     expect(formatNumber(240, 0)).toBe("240");
     expect(formatNumber(61.2)).toBe("61.2");
     expect(formatNumber(70)).toBe("70");
+  });
+});
+
+describe("formatPrice", () => {
+  it("prints a token price of exactly $0 as free", () => {
+    expect(formatPrice(0)).toBe("free");
+    expect(formatPrice(0.6)).toBe("$0.6");
+    expect(formatPrice(0.0051)).toBe("$0.0051");
+    // Unknown is still a dash: only a real $0 is free.
+    expect(formatPrice(null)).toBe("—");
   });
 });
 

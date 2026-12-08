@@ -19,6 +19,7 @@ import {
   formatColumnHeader,
   formatCurrency,
   formatNumber,
+  formatPrice,
   formatRelease,
   formatSortStatus,
   formatValue,
@@ -77,10 +78,10 @@ function DetailCard(props: { model: FreeModel; valueFloor: number | null }) {
         {formatCurrency(indexRunCost(model))}
       </Text>
       <Text>
-        input {formatCurrency(model.pricing.price_1m_input_tokens)} · output{" "}
-        {formatCurrency(model.pricing.price_1m_output_tokens)}
+        input {formatPrice(model.pricing.price_1m_input_tokens)} · output{" "}
+        {formatPrice(model.pricing.price_1m_output_tokens)}
         {model.pricing.price_1m_cache_hit_tokens !== undefined
-          ? ` · cache hit ${formatCurrency(model.pricing.price_1m_cache_hit_tokens)}`
+          ? ` · cache hit ${formatPrice(model.pricing.price_1m_cache_hit_tokens)}`
           : ""}
       </Text>
       <Text>

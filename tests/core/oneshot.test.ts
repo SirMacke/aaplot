@@ -155,6 +155,30 @@ describe("aaplot models", () => {
     }
   });
 
+  it("prints a free model's output price as free and its missing cost as a dash", () => {
+    const text = formatModelsText(demoModels(), META, {
+      ...MODELS_OPTIONS,
+      filters: { ...initialFilters, creator: "bramble" },
+    });
+    const row = text.split("\n").find((line) => line.includes("bramble-open")) ?? "";
+    // intel, eng, value, $/task, out$/1M, tok/s
+    expect(row).toMatch(/bramble-open +Bramble +24\.8 +17\.5 +— +— +free +140 /);
+    expect(text).not.toMatch(/\$0 /);
+    // JSON keeps the numbers: the price is 0, the placeholder cost is null.
+    const parsed = JSON.parse(
+      formatModelsJson(demoModels(), META, {
+        ...MODELS_OPTIONS,
+        filters: { ...initialFilters, creator: "bramble" },
+      }),
+    ) as { models: Array<Record<string, unknown>> };
+    expect(parsed.models.find((model) => model.slug === "bramble-open")).toMatchObject({
+      price_1m_input_tokens: 0,
+      price_1m_output_tokens: 0,
+      cost_per_task: null,
+      index_run_cost: null,
+    });
+  });
+
   it("says so when nothing matches", () => {
     const text = formatModelsText(demoModels(), META, {
       ...MODELS_OPTIONS,

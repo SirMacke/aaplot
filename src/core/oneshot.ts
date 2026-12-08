@@ -21,6 +21,7 @@ import {
   VALUE_DEFINITION,
   formatCurrency,
   formatNumber,
+  formatPrice,
   formatRelease,
   formatValue,
   prepareModelTable,
@@ -214,7 +215,7 @@ const MODEL_TEXT_COLUMNS: readonly TextColumn[] = [
   {
     header: "out$/1M",
     align: "right",
-    cell: (model) => formatCurrency(model.pricing.price_1m_output_tokens),
+    cell: (model) => formatPrice(model.pricing.price_1m_output_tokens),
   },
   {
     header: "tok/s",

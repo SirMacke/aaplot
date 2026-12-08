@@ -62,6 +62,7 @@ aaplot shows Artificial Analysis' Intelligence Index v5 and the data published w
 
 - **Intel** is the Intelligence Index. **Eng** is the Engineering Index, one of the six Capability Indexes published with v5. The other five (Finance, Legal, Health, Strategy, Econ) are in Compare, in the Models detail card and in `--json`. Artificial Analysis no longer publishes a Coding or an Agentic Index, so aaplot no longer shows them.
 - **$/task** is the cost of one Intelligence Index task in USD, the "Cost per Task" on the Artificial Analysis leaderboard. A full index run costs hundreds to thousands of dollars; that total is `index_run_cost` in `--json` and "index run" in the detail card.
+- **free** in a price column (`out$/1M`, Compare's `In $/1M` and `Out $/1M`, the detail card) is a token price of exactly $0; a missing price is `—`. `--json` keeps the number `0`. A free model has no **$/task**: the API reports that cost as $0.00, which aaplot reads as not measured.
 - **Value** is intelligence ÷ $/task. Only models in the upper half by intelligence get one: those at or above the median Intelligence Index of all models that have a cost. The rest show `—` and sort last. Without that floor the ranking is led by weak models that cost a fraction of a cent per task. The floor comes from the whole dataset, so filters do not change a model's value.
 
 ## Scripting (one-shot modes)

@@ -18,7 +18,7 @@
 17  lumen-forge-x2     Lumen Forge      77.9  74.1   7.08     $11      $60     95  2026-06-11
 18  bramble-3b         Bramble          52.6  40.1      —   $0.12    $0.15    350  2025-09-12
 19  bramble-basic      Bramble            44  38.2      —   $0.16    $0.25    275  2026-01-05
-20  bramble-open       Bramble          24.8  17.5      —       —       $0    140  2025-04-03
+20  bramble-open       Bramble          24.8  17.5      —       —     free    140  2025-04-03
 21  bramble-xl         Bramble          46.7  39.9      —    $4.2     $9.5    160  2024-12-17
 22  halcyon-drift      Halcyon          56.3  45.9      —   $0.43    $0.95    295  2025-11-02
 23  halcyon-max        Halcyon          58.6    52      —    $7.6      $28    130  2025-09-30

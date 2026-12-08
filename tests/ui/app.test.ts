@@ -134,6 +134,26 @@ describe("App shell", () => {
     expect(frame).not.toMatch(/\bcode\b/);
   });
 
+  it("shows a free model's prices as free in the detail card", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "35/35");
+    stdin.write("/");
+    await waitForFrame(stdout, "search:");
+    stdin.write("bramble-open");
+    await waitForFrame(stdout, "1/35");
+    stdin.write("\r");
+    await waitForFrame(stdout, 'search:"bramble-open"');
+    stdin.write("\r");
+    await waitForFrame(stdout, "enter or esc close");
+    const frame = lastFrame(stdout);
+    expect(frame).toContain("Bramble Open");
+    expect(frame).toContain("input free · output free");
+    // The $0.00 index cost is a placeholder, not a price.
+    expect(frame).toContain("cost/task — · index run —");
+    expect(frame).not.toContain("$0 ");
+  });
+
   it("switches the plot Y axis to engineering with e", async () => {
     const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
 

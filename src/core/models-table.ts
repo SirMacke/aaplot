@@ -230,6 +230,15 @@ export function formatCurrency(value: number | null): string {
   return `$${trimZeros(value.toFixed(2))}`;
 }
 
+/**
+ * A token price. Exactly $0 is a real price, the model is free to call, and
+ * prints as "free". An index cost is different: there the API's $0.00 stands
+ * for "not measured", `costPerTask` returns null for it, and it prints as "—".
+ */
+export function formatPrice(value: number | null): string {
+  return value === 0 ? "free" : formatCurrency(value);
+}
+
 export function formatRelease(value: string | null): string {
   if (value === null) return "—";
   return value.slice(0, 10);
