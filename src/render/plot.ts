@@ -202,8 +202,13 @@ function compactNumber(value: number): string {
   return trimTrailingZeros(value.toFixed(2));
 }
 
+/**
+ * Drops the zeros that end a decimal fraction: "2.50" is "2.5" and "10.00" is
+ * "10". Zeros before the point or in an exponent are digits of the number, so
+ * "10" and "1e+30" stay as they are.
+ */
 function trimTrailingZeros(text: string): string {
-  const trimmed = text.replace(/\.?0+$/, "");
+  const trimmed = text.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
   return trimmed === "-0" ? "0" : trimmed;
 }
 
@@ -749,7 +754,9 @@ function xTickLabelLine(options: ResolvedOptions, gutterWidth: number, xTicks: T
   const placed: Array<{ start: number; end: number }> = [];
   for (const tick of xTicks) {
     const label = tick.label;
-    let start = Math.max(0, tick.col - Math.floor(label.length / 2));
+    // Centred under its tick, moved in at either edge so that it still fits.
+    const centred = tick.col - Math.floor(label.length / 2);
+    let start = Math.max(0, Math.min(centred, options.width - label.length));
     let end = start + label.length - 1;
     for (const prior of placed) {
       if (start <= prior.end + 1) {

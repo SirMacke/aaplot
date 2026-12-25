@@ -756,15 +756,31 @@ describe("x ticks on a narrow range", () => {
   const width = 60;
   const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
+  const render = (xs: number[]): string =>
+    stripAnsi(
+      renderQuadrant(
+        xs.map((x, index) => ({ label: `m${index}`, x, y: 10 + index })),
+        { width, height: 8 },
+      ),
+    );
+
+  /** The labels on the line under the bottom border. */
+  function tickLabelLine(text: string): string[] {
+    const lines = text.split("\n");
+    const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
+    return (lines[borderIndex + 1] ?? "").match(/\$[0-9.]+/g) ?? [];
+  }
+
+  const xTickLabels = (xs: number[]): string[] => tickLabelLine(render(xs));
+
   /** Each x tick as the column of its `┴` and the label printed under it. */
   function xTicks(xs: number[]): Array<{ col: number; value: number }> {
-    const points = xs.map((x, index) => ({ label: `m${index}`, x, y: 10 + index }));
-    const lines = stripAnsi(renderQuadrant(points, { width, height: 8 })).split("\n");
+    const lines = render(xs).split("\n");
     const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
     const at = (lines[borderIndex] ?? "").indexOf("└");
     const border = (lines[borderIndex] ?? "").slice(at, at + width);
     const cols = [...border].flatMap((char, col) => (char === "┴" ? [col] : []));
-    const labels = (lines[borderIndex + 1] ?? "").match(/\$[0-9.]+/g) ?? [];
+    const labels = xTickLabels(xs);
     expect(labels).toHaveLength(cols.length);
     return cols.map((col, index) => ({ col, value: Number((labels[index] ?? "").slice(1)) }));
   }
@@ -783,12 +799,40 @@ describe("x ticks on a narrow range", () => {
     { xs: [3, 3.5, 4.2] },
     { xs: [0.0511, 0.0514, 0.0519] },
     { xs: [0.8, 1.4] },
+    // Whole-number steps: the label keeps the zeros of $10, $40 and $1400.
+    { xs: [7.2, 9.3, 11] },
+    { xs: [25, 40, 60] },
+    { xs: [1200, 1500, 1900] },
+    { xs: [120000, 150000, 190000] },
+    { xs: [1.2e9, 1.9e9] },
+    // Small steps, and a tick whose label would run past the right edge.
+    { xs: [0.00012, 0.00015, 0.00019] },
+    { xs: [0.0000031, 0.0000036, 0.0000042] },
+    { xs: [0.0001, 0.0002] },
+    { xs: [0.001, 0.002] },
   ])("has at least two ticks, each under its own value, for $xs", ({ xs }) => {
     const ticks = xTicks(xs);
     expect(ticks.length).toBeGreaterThanOrEqual(2);
     for (const tick of ticks) {
       expect(Math.abs(tick.col - trueCol(tick.value, xs)), `$${tick.value}`).toBeLessThanOrEqual(1);
     }
+  });
+
+  it.each([
+    { xs: [7.2, 9.3, 11], labels: ["$8", "$9", "$10", "$11"] },
+    { xs: [25, 40, 60], labels: ["$30", "$40", "$50", "$60"] },
+    { xs: [1200, 1500, 1900], labels: ["$1200", "$1400", "$1600", "$1800"] },
+    { xs: [2.5, 3.2, 3.8], labels: ["$2.5", "$3", "$3.5"] },
+    { xs: [0.0001, 0.0002], labels: ["$0.0001", "$0.0002"] },
+  ])("prints $labels for $xs", ({ xs, labels }) => {
+    expect(xTickLabels(xs)).toEqual(labels);
+  });
+
+  it("prints whole prices in full for the top of the demo data", () => {
+    const text = (x: "task_cost" | "output_price") =>
+      renderModelsQuadrant(demoModels(), { top: 3, sortBy: "intelligence", x, ansi: false }).text;
+    expect(tickLabelLine(text("task_cost"))).toEqual(["$7", "$8", "$9", "$10", "$11"]);
+    expect(tickLabelLine(text("output_price"))).toEqual(["$30", "$40", "$50", "$60"]);
   });
 
   it("labels both axes for a single point", () => {
