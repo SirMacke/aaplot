@@ -98,10 +98,17 @@ describe("describeStaleReason", () => {
       text: "daily quota used up",
       alert: false,
     });
-    expect(failed(new ApiError("network error: fetch failed", "network"))).toEqual({
-      text: "no network",
-      alert: false,
-    });
+    // Not "no network": the same kind covers a timeout and a TLS failure.
+    for (const message of [
+      "network error: fetch failed",
+      "network error: The operation was aborted due to timeout",
+      "network error: unable to verify the first certificate",
+    ]) {
+      expect(failed(new ApiError(message, "network"))).toEqual({
+        text: "cannot reach the API",
+        alert: false,
+      });
+    }
   });
 
   it("names the key that was rejected", () => {

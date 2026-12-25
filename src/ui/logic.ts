@@ -129,7 +129,8 @@ export function describeStaleReason(reason: StaleReason, keyFromEnv: boolean): F
     if (error.kind === "schema") {
       return { text: "API response changed, aaplot may need an update", alert: true };
     }
-    if (error.kind === "network") return { text: "no network", alert: false };
+    // No answer at all: no network, a timeout, a failed TLS handshake.
+    if (error.kind === "network") return { text: "cannot reach the API", alert: false };
     if (error.status !== null) return { text: `API error (HTTP ${error.status})`, alert: true };
   }
   return { text: `refresh failed: ${error.message}`, alert: true };
