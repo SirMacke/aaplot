@@ -264,6 +264,93 @@ describe("App shell", () => {
     }
   });
 
+  it("keeps the stored key when the API rejects the key from AA_API_KEY", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-key-"));
+    try {
+      const stored = new KeyStore(dir, {});
+      await stored.write("stored-good-key");
+      const rejecting = {
+        loadModels: vi.fn(async () => {
+          throw new ApiError("invalid key", "http", 401);
+        }),
+      };
+      const { stdout } = mountApp({
+        keyStore: new KeyStore(dir, { AA_API_KEY: "stale-env-key" }),
+        serviceFactory: () => rejecting as unknown as DataService,
+      });
+
+      await waitForFrame(stdout, "rejected by the API (401)");
+      expect(await stored.read()).toBe("stored-good-key");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("removes the stored key when the API rejects it", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-key-"));
+    try {
+      const keyStore = new KeyStore(dir, {});
+      await keyStore.write("stored-bad-key");
+      const rejecting = {
+        loadModels: vi.fn(async () => {
+          throw new ApiError("invalid key", "http", 401);
+        }),
+      };
+      const { stdout } = mountApp({
+        keyStore,
+        serviceFactory: () => rejecting as unknown as DataService,
+      });
+
+      await waitForFrame(stdout, "rejected by the API (401)");
+      expect(await keyStore.read()).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the reason for stale models and arenas in the state", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-stale-"));
+    try {
+      const keyStore = new KeyStore(dir, {});
+      await keyStore.write("stored-key");
+      const staleReason = { kind: "error", error: new ApiError("invalid key", "http", 401) };
+      const cacheWriteError = new Error("EACCES: permission denied");
+      const service = {
+        loadModels: vi.fn(async () => ({
+          models: demoModels(),
+          rateLimit: null,
+          indexVersion: 5,
+          storedAt: Date.now(),
+          fromCache: true,
+          stale: true,
+          staleReason,
+          cacheWriteError,
+          arenas: {},
+        })),
+        loadArena: vi.fn(async () => ({
+          entries: demoArenas().tts,
+          rateLimit: null,
+          fromCache: true,
+          staleReason,
+          cacheWriteError: null,
+        })),
+      };
+      const { stdout } = mountApp({
+        keyStore,
+        widthOverride: 140,
+        serviceFactory: () => service as unknown as DataService,
+      });
+
+      await waitForFrame(stdout, "35/35");
+      expect(getState().data.staleReason).toBe(staleReason);
+      expect(getState().data.cacheWriteError).toBe(cacheWriteError);
+      setState({ tab: "media" });
+      await vi.waitFor(() => expect(getState().data.arenaStaleReasons.tts).toBe(staleReason));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("renders a compact tab bar in narrow terminals", async () => {
     const { stdout } = mountApp({ demo: true, widthOverride: 80 });
 

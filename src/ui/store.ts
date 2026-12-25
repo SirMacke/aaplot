@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { ArenaEntry, FreeModel, RateLimit, MediaArenaKind } from "../api/schemas.js";
 import type { ModelSortField } from "../core/models-table.js";
+import type { StaleReason } from "../core/data.js";
 import type { YField, XField, LegendSortField } from "../render/plot.js";
 
 export type TabId = "models" | "plot" | "compare" | "media";
@@ -13,7 +14,11 @@ export interface ModelsData {
   storedAt: number | null;
   fromCache: boolean;
   stale: boolean;
+  /** Why the models are stale; null when they are not. */
+  staleReason: StaleReason | null;
+  cacheWriteError: Error | null;
   arenas: Partial<Record<MediaArenaKind, ArenaEntry[]>>;
+  arenaStaleReasons: Partial<Record<MediaArenaKind, StaleReason | null>>;
 }
 
 export interface ModelFilters {
@@ -62,7 +67,10 @@ export const initialModelsData: ModelsData = {
   storedAt: null,
   fromCache: false,
   stale: false,
+  staleReason: null,
+  cacheWriteError: null,
   arenas: {},
+  arenaStaleReasons: {},
 };
 
 export const initialFilters: ModelFilters = {

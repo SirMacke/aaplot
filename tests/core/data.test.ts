@@ -1,12 +1,13 @@
+import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiClient, ApiError, type FreeModelsResult } from "../../src/api/client.js";
+import { ApiClient, ApiError, type ArenaResult, type FreeModelsResult } from "../../src/api/client.js";
 import { demoModelsResponse } from "../../src/api/demo.js";
 import { FileCache } from "../../src/core/cache.js";
 import { DataService } from "../../src/core/data.js";
-import { FREE_MODELS_PATH } from "../../src/api/schemas.js";
+import { FREE_MODELS_PATH, mediaArenaPaths } from "../../src/api/schemas.js";
 
 let dir: string;
 
@@ -225,13 +226,38 @@ describe("DataService.loadModels", () => {
     const service = new DataService({
       apiKey: "test-key",
       cache,
+      now: () => time,
       client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
     });
 
     const snapshot = await service.loadModels();
 
     expect(snapshot.stale).toBe(true);
+    expect(snapshot.staleReason).toEqual({ kind: "quota", resetsAt: 1753000000_000 });
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("fetches again once the quota window of the cached entry has reset", async () => {
+    let time = 0;
+    const cache = new FileCache(dir, { ttlMs: 1000, now: () => time });
+    const exhausted = { ...SNAPSHOT, rateLimit: { limit: 100, remaining: 0, reset: 5 } };
+    await cache.set(FREE_MODELS_PATH, exhausted, exhausted.rateLimit);
+    time = 5000;
+
+    const fetchFn = makeFetchMock(apiResponse());
+    const service = new DataService({
+      apiKey: "test-key",
+      cache,
+      now: () => time,
+      client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
+    });
+
+    const snapshot = await service.loadModels();
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(snapshot.fromCache).toBe(false);
+    expect(snapshot.stale).toBe(false);
+    expect(snapshot.staleReason).toBeNull();
   });
 
   it("refetches a fresh cache when force is set", async () => {
@@ -248,5 +274,116 @@ describe("DataService.loadModels", () => {
 
     expect(snapshot.fromCache).toBe(false);
     expect(fetchFn).toHaveBeenCalled();
+  });
+
+  it("says why it fell back to stale data", async () => {
+    let time = 0;
+    const cache = new FileCache(dir, { ttlMs: 1000, now: () => time });
+    await cache.set(FREE_MODELS_PATH, SNAPSHOT, SNAPSHOT.rateLimit);
+    time = 2000;
+    const reasonFor = async (fetchFn: typeof fetch, offline = false) => {
+      const service = new DataService({
+        apiKey: "test-key",
+        cache,
+        offline,
+        client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
+      });
+      const snapshot = await service.loadModels();
+      expect(snapshot.stale).toBe(true);
+      return snapshot.staleReason;
+    };
+
+    const rejected = new Response(JSON.stringify({ error: "invalid key" }), { status: 401 });
+    expect(await reasonFor(makeFetchMock(rejected))).toMatchObject({
+      kind: "error",
+      error: { kind: "http", status: 401 },
+    });
+    const changed = new Response(JSON.stringify({ hello: 1 }), { status: 200 });
+    expect(await reasonFor(makeFetchMock(changed))).toMatchObject({
+      kind: "error",
+      error: { kind: "schema" },
+    });
+    expect(await reasonFor(makeFetchMock(apiResponse()), true)).toEqual({ kind: "offline" });
+  });
+
+  it("returns fetched data when the cache cannot be written", async () => {
+    const cache = new FileCache(dir);
+    const failure = new Error("EACCES: permission denied");
+    vi.spyOn(cache, "set").mockRejectedValue(failure);
+    const service = new DataService({
+      apiKey: "test-key",
+      cache,
+      client: new ApiClient({
+        apiKey: "test-key",
+        fetchFn: makeFetchMock(apiResponse()),
+        sleepFn: async () => {},
+      }),
+    });
+
+    const snapshot = await service.loadModels();
+
+    expect(snapshot.fromCache).toBe(false);
+    expect(snapshot.models).toHaveLength(35);
+    expect(snapshot.cacheWriteError).toBe(failure);
+  });
+});
+
+describe("DataService.loadArena", () => {
+  const ARENA: ArenaResult = {
+    tier: "free",
+    entries: [],
+    rateLimit: { limit: 100, remaining: 0, reset: 5 },
+  };
+  const arenaResponse = () =>
+    new Response(readFileSync(new URL("../fixtures/arena-tts-free.json", import.meta.url), "utf8"), {
+      status: 200,
+    });
+
+  async function staleArena(fetchFn: typeof fetch, time: number) {
+    let now = 0;
+    const cache = new FileCache(dir, { ttlMs: 1000, now: () => now });
+    await cache.set(mediaArenaPaths.tts, ARENA, ARENA.rateLimit);
+    now = time;
+    const service = new DataService({
+      apiKey: "test-key",
+      cache,
+      now: () => now,
+      client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
+    });
+    return { service, cache };
+  }
+
+  it("holds back while the quota is used up and fetches after the reset", async () => {
+    const fetchFn = makeFetchMock(arenaResponse());
+    const before = await staleArena(fetchFn, 4999);
+    expect((await before.service.loadArena("tts")).staleReason).toEqual({
+      kind: "quota",
+      resetsAt: 5000,
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    const after = await staleArena(fetchFn, 5000);
+    const result = await after.service.loadArena("tts");
+    expect(result.fromCache).toBe(false);
+    expect(result.staleReason).toBeNull();
+    expect(result.entries.length).toBeGreaterThan(0);
+  });
+
+  it("says why it fell back to stale entries", async () => {
+    const rejected = new Response(JSON.stringify({ error: "invalid key" }), { status: 401 });
+    const { service } = await staleArena(makeFetchMock(rejected), 5000);
+    const result = await service.loadArena("tts");
+    expect(result.fromCache).toBe(true);
+    expect(result.staleReason).toMatchObject({ kind: "error", error: { status: 401 } });
+  });
+
+  it("returns fetched entries when the cache cannot be written", async () => {
+    const { service, cache } = await staleArena(makeFetchMock(arenaResponse()), 5000);
+    const failure = new Error("EACCES: permission denied");
+    vi.spyOn(cache, "set").mockRejectedValue(failure);
+    const result = await service.loadArena("tts");
+    expect(result.fromCache).toBe(false);
+    expect(result.entries.length).toBeGreaterThan(0);
+    expect(result.cacheWriteError).toBe(failure);
   });
 });

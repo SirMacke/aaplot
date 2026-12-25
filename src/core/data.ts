@@ -1,6 +1,15 @@
 import { ApiClient, ApiError, type ArenaResult, type FreeModelsResult } from "../api/client.js";
 import { FREE_MODELS_PATH, mediaArenaPaths, type MediaArenaKind, type RateLimit } from "../api/schemas.js";
-import { FileCache } from "./cache.js";
+import { FileCache, type CachedValue } from "./cache.js";
+
+/** Why cached data past its age limit was served, or a forced refresh was not done. */
+export type StaleReason =
+  /** Offline mode was asked for. */
+  | { kind: "offline" }
+  /** The daily quota is used up until `resetsAt` (epoch milliseconds). */
+  | { kind: "quota"; resetsAt: number }
+  /** The fetch failed: an `ApiError` for a rejected key, a changed API or no network. */
+  | { kind: "error"; error: Error };
 
 export interface ModelsSnapshot {
   models: FreeModelsResult["models"];
@@ -9,7 +18,27 @@ export interface ModelsSnapshot {
   storedAt: number;
   fromCache: boolean;
   stale: boolean;
+  /** Set exactly when `stale` is true. */
+  staleReason: StaleReason | null;
+  /** The data was fetched but could not be saved, so the next run fetches it again. */
+  cacheWriteError: Error | null;
   arenas: Partial<Record<MediaArenaKind, ArenaResult["entries"]>>;
+}
+
+export interface ArenaSnapshot {
+  entries: ArenaResult["entries"];
+  rateLimit: RateLimit | null;
+  fromCache: boolean;
+  staleReason: StaleReason | null;
+  cacheWriteError: Error | null;
+}
+
+interface Loaded<T> {
+  data: T;
+  storedAt: number;
+  fromCache: boolean;
+  staleReason: StaleReason | null;
+  cacheWriteError: Error | null;
 }
 
 export interface DataServiceOptions {
@@ -46,67 +75,78 @@ export class DataService {
   async loadArena(
     kind: MediaArenaKind,
     options: { force?: boolean } = {},
-  ): Promise<{ entries: ArenaResult["entries"]; rateLimit: RateLimit | null; fromCache: boolean }> {
-    const force = options.force ?? false;
-    const path = mediaArenaPaths[kind];
-    const cached = await this.cache.get<ArenaResult>(path);
-    if (!force && cached !== null && cached.fresh) {
-      return { entries: cached.data.entries, rateLimit: cached.rateLimit, fromCache: true };
-    }
-    if (this.offline) {
-      if (cached !== null) return { entries: cached.data.entries, rateLimit: cached.rateLimit, fromCache: true };
-      throw new ApiError("offline and no cached arena data", "network");
-    }
-    if (cached !== null && (cached.rateLimit?.remaining ?? Infinity) <= 0) {
-      return { entries: cached.data.entries, rateLimit: cached.rateLimit, fromCache: true };
-    }
-    try {
-      const result = await this.client.getArena(kind);
-      await this.cache.set(path, result, result.rateLimit);
-      return { entries: result.entries, rateLimit: result.rateLimit, fromCache: false };
-    } catch (error) {
-      if (cached !== null) return { entries: cached.data.entries, rateLimit: cached.rateLimit, fromCache: true };
-      throw error;
-    }
+  ): Promise<ArenaSnapshot> {
+    const loaded = await this.load(mediaArenaPaths[kind], () => this.client.getArena(kind), {
+      force: options.force ?? false,
+      offlineMessage: "offline and no cached arena data",
+    });
+    return {
+      entries: loaded.data.entries,
+      rateLimit: loaded.data.rateLimit,
+      fromCache: loaded.fromCache,
+      staleReason: loaded.staleReason,
+      cacheWriteError: loaded.cacheWriteError,
+    };
   }
 
   async loadModels(options: { force?: boolean } = {}): Promise<ModelsSnapshot> {
-    const force = options.force ?? false;
-    const cached = await this.cache.get<FreeModelsResult>(FREE_MODELS_PATH);
-    if (!force && cached !== null && cached.fresh) {
-      return snapshotFrom(cached.data, cached.storedAt, true, false);
-    }
+    const loaded = await this.load(FREE_MODELS_PATH, () => this.client.getFreeModels(), {
+      force: options.force ?? false,
+      offlineMessage: "offline and no cached data",
+    });
+    return {
+      models: loaded.data.models,
+      rateLimit: loaded.data.rateLimit,
+      indexVersion: loaded.data.intelligenceIndexVersion,
+      storedAt: loaded.storedAt,
+      fromCache: loaded.fromCache,
+      stale: loaded.staleReason !== null,
+      staleReason: loaded.staleReason,
+      cacheWriteError: loaded.cacheWriteError,
+      arenas: {},
+    };
+  }
+
+  private async load<T extends { rateLimit: RateLimit | null }>(
+    key: string,
+    fetchData: () => Promise<T>,
+    options: { force: boolean; offlineMessage: string },
+  ): Promise<Loaded<T>> {
+    const cached = await this.cache.get<T>(key);
+    const fromCache = (entry: CachedValue<T>, staleReason: StaleReason | null): Loaded<T> => ({
+      data: entry.data,
+      storedAt: entry.storedAt,
+      fromCache: true,
+      staleReason,
+      cacheWriteError: null,
+    });
+    if (!options.force && cached !== null && cached.fresh) return fromCache(cached, null);
     if (this.offline) {
-      if (cached !== null) return snapshotFrom(cached.data, cached.storedAt, true, true);
-      throw new ApiError("offline and no cached data", "network");
+      if (cached !== null) return fromCache(cached, { kind: "offline" });
+      throw new ApiError(options.offlineMessage, "network");
     }
-    if (cached !== null && (cached.rateLimit?.remaining ?? Infinity) <= 0) {
-      return snapshotFrom(cached.data, cached.storedAt, true, true);
+    if (cached !== null && cached.rateLimit !== null && cached.rateLimit.remaining <= 0) {
+      // The count is only true until the window it belongs to resets.
+      const resetsAt = cached.rateLimit.reset * 1000;
+      if (this.now() < resetsAt) return fromCache(cached, { kind: "quota", resetsAt });
     }
+    let data: T;
     try {
-      const result = await this.client.getFreeModels();
-      await this.cache.set(FREE_MODELS_PATH, result, result.rateLimit);
-      return snapshotFrom(result, this.now(), false, false);
+      data = await fetchData();
     } catch (error) {
-      if (cached !== null) return snapshotFrom(cached.data, cached.storedAt, true, true);
+      if (cached !== null) return fromCache(cached, { kind: "error", error: toError(error) });
       throw error;
     }
+    let cacheWriteError: Error | null = null;
+    try {
+      await this.cache.set(key, data, data.rateLimit);
+    } catch (error) {
+      cacheWriteError = toError(error);
+    }
+    return { data, storedAt: this.now(), fromCache: false, staleReason: null, cacheWriteError };
   }
 }
 
-function snapshotFrom(
-  result: FreeModelsResult,
-  storedAt: number,
-  fromCache: boolean,
-  stale: boolean,
-): ModelsSnapshot {
-  return {
-    models: result.models,
-    rateLimit: result.rateLimit,
-    indexVersion: result.intelligenceIndexVersion,
-    storedAt,
-    fromCache,
-    stale,
-    arenas: {},
-  };
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
 }

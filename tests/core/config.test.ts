@@ -38,11 +38,14 @@ describe("KeyStore", () => {
     expect(await store.read()).toBe("file-key");
   });
 
-  it("clears a stored key", async () => {
+  it("forgets a rejected key only when it is the stored one", async () => {
     const store = new KeyStore(dir, {});
     await store.write("secret-key-123");
-    await store.clear();
+    await store.forget("some-env-key");
+    expect(await store.read()).toBe("secret-key-123");
+    await store.forget("secret-key-123");
     expect(await store.read()).toBeNull();
+    await store.forget("secret-key-123");
   });
 
   it.skipIf(process.platform === "win32")("writes the config file with 0600 permissions", async () => {

@@ -40,7 +40,10 @@ function seedDemo() {
     storedAt: now,
     fromCache: false,
     stale: false,
+    staleReason: null,
+    cacheWriteError: null,
     arenas: demoArenas(),
+    arenaStaleReasons: {},
   };
   setState({ screen: "main", demo: true, error: null, data });
 }
@@ -145,12 +148,15 @@ export default function App(props: AppProps) {
             storedAt: snapshot.storedAt,
             fromCache: snapshot.fromCache,
             stale: snapshot.stale,
+            staleReason: snapshot.staleReason,
+            cacheWriteError: snapshot.cacheWriteError,
             arenas: { ...current.data.arenas, ...snapshot.arenas },
+            arenaStaleReasons: current.data.arenaStaleReasons,
           },
         });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
-          await keyStore.clear();
+          await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",
@@ -176,6 +182,7 @@ export default function App(props: AppProps) {
           data: {
             ...current.data,
             arenas: { ...current.data.arenas, [kind]: result.entries },
+            arenaStaleReasons: { ...current.data.arenaStaleReasons, [kind]: result.staleReason },
             rateLimit: result.rateLimit ?? current.data.rateLimit,
           },
         });
