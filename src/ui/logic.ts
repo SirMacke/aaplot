@@ -41,17 +41,11 @@ export function keyToAction(
     if (input === "q") return { type: "quit" };
     return null;
   }
-  if (context.presetInputOpen || context.presetListOpen) {
-    if (helpOpen) {
-      if (key.escape || input === "?") return { type: "close-overlay" };
-      if (input === "q") return { type: "quit" };
-      return null;
-    }
-    if (input === "q") return { type: "quit" };
-    if (input === "?") return { type: "toggle-help" };
-    return null;
+  // An open text field gets every character, q and ? included.
+  if (context.searchOpen || context.presetInputOpen) {
+    return helpOpen && key.escape ? { type: "close-overlay" } : null;
   }
-  if (context.searchOpen || context.detailOpen) {
+  if (context.detailOpen || context.presetListOpen) {
     if (helpOpen) {
       if (key.escape || input === "?") return { type: "close-overlay" };
       if (input === "q") return { type: "quit" };
