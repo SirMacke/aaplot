@@ -110,6 +110,100 @@ describe("runOneShot", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it("warns on stderr when it falls back to stale data, and keeps stdout and the exit code", async () => {
+    let now = 0;
+    const cache = new FileCache(path.join(dir, "cache"), { ttlMs: 1000, now: () => now });
+    const run = async (argv: string[], fetchFn: typeof fetch) => {
+      const { io, out, err } = capture({
+        keyStore: new KeyStore(path.join(dir, "config"), { AA_API_KEY: "test-key" }),
+        serviceFactory: (_key, offline) =>
+          new DataService({
+            apiKey: "test-key",
+            cache,
+            offline,
+            now: () => now,
+            client: new ApiClient({ apiKey: "test-key", fetchFn, sleepFn: async () => {} }),
+          }),
+      });
+      expect(await runOneShot(parseArgs([...argv, "--json"]), io)).toBe(0);
+      const parsed = JSON.parse(out()) as { source: string; stale: boolean };
+      return { ...parsed, err: err() };
+    };
+    const respond = (body: unknown, status: number) =>
+      vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+    expect(await run(["models"], okFetch())).toMatchObject({ source: "live", err: "" });
+    now = 2000;
+
+    const rejected = await run(["models"], respond({ error: "invalid key" }, 401));
+    expect(rejected).toMatchObject({ source: "cache", stale: true });
+    expect(rejected.err).toBe(
+      "aaplot: warning: showing cached data from 1970-01-01T00:00:00.000Z: the API rejected your key (401) — check AA_API_KEY or run aaplot and press r to paste a new one\n",
+    );
+    expect((await run(["plot"], respond({ hello: 1 }, 200))).err).toMatch(
+      /^aaplot: warning: .*: unexpected .* response shape — aaplot may need an update/,
+    );
+    const noNetwork = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    expect((await run(["models"], noNetwork)).err).toMatch(/: network error: fetch failed\n$/);
+    // Asked for: nothing to warn about.
+    expect((await run(["models", "--offline"], okFetch())).err).toBe("");
+  });
+
+  it("warns with the reset time when the quota is used up", async () => {
+    const now = 1753000000_000 - 2 * 3_600_000;
+    const cache = new FileCache(path.join(dir, "cache"), { ttlMs: -1, now: () => now });
+    const { io, err } = capture({
+      keyStore: new KeyStore(path.join(dir, "config"), { AA_API_KEY: "test-key" }),
+      serviceFactory: () =>
+        new DataService({
+          apiKey: "test-key",
+          cache,
+          now: () => now,
+          client: new ApiClient({
+            apiKey: "test-key",
+            fetchFn: vi.fn(
+              async () =>
+                new Response(JSON.stringify(demoModelsResponse()), {
+                  status: 200,
+                  headers: {
+                    "X-RateLimit-Limit": "100",
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": "1753000000",
+                  },
+                }),
+            ) as unknown as typeof fetch,
+          }),
+        }),
+    });
+    expect(await runOneShot(parseArgs(["models"]), io)).toBe(0);
+    expect(err()).toBe("");
+    expect(await runOneShot(parseArgs(["models"]), io)).toBe(0);
+    expect(err()).toMatch(
+      /^aaplot: warning: showing cached data from .*: daily quota exhausted — resets at 2025-07-20T08:26:40\.000Z\n$/,
+    );
+  });
+
+  it("prints fetched data and a warning when the cache cannot be written", async () => {
+    const cache = new FileCache(path.join(dir, "cache"));
+    vi.spyOn(cache, "set").mockRejectedValue(new Error("EACCES: permission denied, mkdir '/x'"));
+    const { io, out, err } = capture({
+      keyStore: new KeyStore(path.join(dir, "config"), { AA_API_KEY: "test-key" }),
+      serviceFactory: () =>
+        new DataService({
+          apiKey: "test-key",
+          cache,
+          client: new ApiClient({ apiKey: "test-key", fetchFn: okFetch() }),
+        }),
+    });
+    expect(await runOneShot(parseArgs(["models", "--json"]), io)).toBe(0);
+    expect(JSON.parse(out())).toMatchObject({ source: "live", stale: false });
+    expect(err()).toBe(
+      "aaplot: warning: could not write the cache, so the next run fetches again: EACCES: permission denied, mkdir '/x'\n",
+    );
+  });
+
   it("rejects unknown compare slugs", async () => {
     const { io, out, err } = capture();
     const code = await runOneShot(parseArgs(["compare", "--demo", "kestrel-1", "nope"]), io);

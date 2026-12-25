@@ -38,6 +38,10 @@ export class KeyStore {
   async read(): Promise<string | null> {
     const fromEnv = this.env[API_KEY_ENV_VAR];
     if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+    return this.readStored();
+  }
+
+  private async readStored(): Promise<string | null> {
     try {
       const config = JSON.parse(await readFile(this.filePath, "utf8")) as ConfigFile;
       return typeof config?.api_key === "string" && config.api_key !== "" ? config.api_key : null;
@@ -54,7 +58,8 @@ export class KeyStore {
     }
   }
 
-  async clear(): Promise<void> {
-    await rm(this.filePath, { force: true });
+  /** Removes the stored key if it is `apiKey`. A key from the environment is not stored. */
+  async forget(apiKey: string): Promise<void> {
+    if ((await this.readStored()) === apiKey) await rm(this.filePath, { force: true });
   }
 }

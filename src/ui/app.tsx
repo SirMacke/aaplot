@@ -40,7 +40,10 @@ function seedDemo() {
     storedAt: now,
     fromCache: false,
     stale: false,
+    staleReason: null,
+    cacheWriteError: null,
     arenas: demoArenas(),
+    arenaStaleReasons: {},
   };
   setState({ screen: "main", demo: true, error: null, data });
 }
@@ -92,6 +95,10 @@ function TabContent(props: {
   }
 }
 
+function isRejectedKey(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
 export default function App(props: AppProps) {
   const state = useAppState();
   const { exit } = useApp();
@@ -132,8 +139,15 @@ export default function App(props: AppProps) {
 
   const load = React.useCallback(
     async (apiKey: string, force = false) => {
+      let hasCachedData = false;
       try {
         const snapshot = await makeService(apiKey).loadModels(force ? { force: true } : {});
+        const reason = snapshot.staleReason;
+        if (force && reason?.kind === "error" && isRejectedKey(reason.error)) {
+          // The user asked for new data, which takes a new key.
+          hasCachedData = true;
+          throw reason.error;
+        }
         const current = getState();
         setState({
           screen: "main",
@@ -145,12 +159,16 @@ export default function App(props: AppProps) {
             storedAt: snapshot.storedAt,
             fromCache: snapshot.fromCache,
             stale: snapshot.stale,
+            staleReason: snapshot.staleReason,
+            cacheWriteError: snapshot.cacheWriteError,
             arenas: { ...current.data.arenas, ...snapshot.arenas },
+            arenaStaleReasons: current.data.arenaStaleReasons,
           },
         });
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          await keyStore.clear();
+        if (isRejectedKey(error)) {
+          // Without a key the next start could not show the cached data.
+          if (!hasCachedData) await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",
@@ -176,6 +194,7 @@ export default function App(props: AppProps) {
           data: {
             ...current.data,
             arenas: { ...current.data.arenas, [kind]: result.entries },
+            arenaStaleReasons: { ...current.data.arenaStaleReasons, [kind]: result.staleReason },
             rateLimit: result.rateLimit ?? current.data.rateLimit,
           },
         });

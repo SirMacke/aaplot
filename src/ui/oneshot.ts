@@ -3,7 +3,7 @@ import { demoModels } from "../api/demo.js";
 import type { FreeModel } from "../api/schemas.js";
 import { FileCache } from "../core/cache.js";
 import { API_KEY_ENV_VAR, KeyStore, getConfigPaths } from "../core/config.js";
-import { DataService } from "../core/data.js";
+import { DataService, type ModelsSnapshot } from "../core/data.js";
 import {
   formatCompareJson,
   formatCompareText,
@@ -35,16 +35,45 @@ export const DEMO_META: DatasetMeta = {
   stale: false,
 };
 
+const REJECTED_KEY = `the API rejected your key (401) — check ${API_KEY_ENV_VAR} or run aaplot`;
+
 function cliErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) {
-      return `the API rejected your key (401) — check ${API_KEY_ENV_VAR} or run aaplot to paste a new one`;
-    }
+    if (error.status === 401) return `${REJECTED_KEY} to paste a new one`;
     if (error.kind === "network") {
       return "no network and no cached data — retry online, or use --demo";
     }
   }
   return errorMessage(error);
+}
+
+function staleErrorMessage(error: Error): string {
+  if (error instanceof ApiError) {
+    // With cached data the app starts on the tables; a refresh there asks for the key.
+    if (error.status === 401) return `${REJECTED_KEY} and press r to paste a new one`;
+    // errorMessage() says there is no cached data, which is not so here.
+    if (error.kind === "network") return error.message;
+  }
+  return errorMessage(error);
+}
+
+/** Problems that did not stop the run. Stale data in offline mode was asked for. */
+function snapshotWarnings(snapshot: ModelsSnapshot): string[] {
+  const warnings: string[] = [];
+  const reason = snapshot.staleReason;
+  if (reason !== null && reason.kind !== "offline") {
+    const why =
+      reason.kind === "quota"
+        ? `daily quota exhausted — resets at ${new Date(reason.resetsAt).toISOString()}`
+        : staleErrorMessage(reason.error);
+    warnings.push(`showing cached data from ${new Date(snapshot.storedAt).toISOString()}: ${why}`);
+  }
+  if (snapshot.cacheWriteError !== null) {
+    warnings.push(
+      `could not write the cache, so the next run fetches again: ${snapshot.cacheWriteError.message}`,
+    );
+  }
+  return warnings;
 }
 
 async function loadDataset(
@@ -69,6 +98,9 @@ async function loadDataset(
     });
   try {
     const snapshot = await service.loadModels();
+    for (const warning of snapshotWarnings(snapshot)) {
+      io.stderr.write(`aaplot: warning: ${warning}\n`);
+    }
     return {
       models: snapshot.models,
       meta: {
