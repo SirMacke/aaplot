@@ -4,12 +4,17 @@ import { getState, setState } from "./store.js";
 
 let pinStore: PlotPinStore | null = null;
 
+// Demo models are made up, so demo mode never reads or writes the user's files:
+// its pins live in the app state and its presets here, until the demo is closed.
+let demoPresets: PlotPresetsData = {};
+
 export function getPlotPinStore(): PlotPinStore {
   if (pinStore === null) pinStore = new PlotPinStore(getConfigPaths().config);
   return pinStore;
 }
 
 export async function loadSavedPlotPins(): Promise<void> {
+  if (getState().demo) return;
   const saved = await getPlotPinStore().readPins();
   if (saved === null) return;
   // Axes stay at intel vs cost per task on launch; presets still restore their own.
@@ -18,6 +23,7 @@ export async function loadSavedPlotPins(): Promise<void> {
 
 export async function persistPlotPins(): Promise<void> {
   const state = getState();
+  if (state.demo) return;
   await getPlotPinStore().writePins({
     slugs: state.plotPins,
     yField: state.plotY,
@@ -27,7 +33,7 @@ export async function persistPlotPins(): Promise<void> {
 }
 
 export async function loadPlotPresets(): Promise<PlotPresetsData> {
-  return getPlotPinStore().readPresets();
+  return getState().demo ? { ...demoPresets } : getPlotPinStore().readPresets();
 }
 
 export async function savePlotPreset(name: string): Promise<void> {
@@ -36,6 +42,10 @@ export async function savePlotPreset(name: string): Promise<void> {
   const state = getState();
   const presets = await loadPlotPresets();
   presets[trimmed] = { slugs: state.plotPins, y: state.plotY, x: state.plotX };
+  if (state.demo) {
+    demoPresets = presets;
+    return;
+  }
   await getPlotPinStore().writePresets(presets);
   await persistPlotPins();
 }

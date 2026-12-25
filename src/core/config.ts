@@ -1,6 +1,7 @@
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import envPaths from "env-paths";
+import { writePrivateFile } from "./atomic-write.js";
 
 export const API_KEY_ENV_VAR = "AA_API_KEY";
 
@@ -47,11 +48,7 @@ export class KeyStore {
   }
 
   async write(apiKey: string): Promise<void> {
-    await mkdir(this.configDir, { recursive: true });
-    await writeFile(this.filePath, `${JSON.stringify({ api_key: apiKey }, null, 2)}\n`);
-    if (process.platform !== "win32") {
-      await chmod(this.filePath, 0o600);
-    }
+    await writePrivateFile(this.filePath, `${JSON.stringify({ api_key: apiKey }, null, 2)}\n`);
   }
 
   async clear(): Promise<void> {
