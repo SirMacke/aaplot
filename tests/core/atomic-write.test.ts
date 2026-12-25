@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -49,5 +49,27 @@ describe("writePrivateFile", () => {
     await symlink(real, link);
     await writePrivateFile(link, "new");
     expect(await readFile(real, "utf8")).toBe("new");
+  });
+
+  it.skipIf(!posix)("creates the file a dangling symlink points to", async () => {
+    const link = path.join(dir, "config.json");
+    await symlink("dotfiles.json", link);
+    await writePrivateFile(link, "new");
+    expect(await readFile(path.join(dir, "dotfiles.json"), "utf8")).toBe("new");
+    expect((await lstat(link)).isSymbolicLink()).toBe(true);
+  });
+
+  // Root may write anywhere, so there the folder refuses nothing.
+  it.skipIf(!posix || process.getuid?.() === 0)("writes in place in a read-only folder", async () => {
+    const file = path.join(dir, "config.json");
+    await writeFile(file, "old and longer");
+    await chmod(dir, 0o500);
+    try {
+      await writePrivateFile(file, "new");
+      expect(await readFile(file, "utf8")).toBe("new");
+      expect(await readdir(dir)).toEqual(["config.json"]);
+    } finally {
+      await chmod(dir, 0o700);
+    }
   });
 });

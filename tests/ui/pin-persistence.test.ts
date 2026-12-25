@@ -76,6 +76,20 @@ describe("pins and presets in demo mode", () => {
 });
 
 describe("pins outside demo mode", () => {
+  it("shows a failed save instead of rejecting", async () => {
+    // A directory in the file's place makes the save fail on every platform.
+    await rm(pinsFile);
+    await mkdir(path.join(pinsFile, "taken"), { recursive: true });
+    await rm(presetsFile);
+    await mkdir(path.join(presetsFile, "taken"), { recursive: true });
+
+    await persistPlotPins();
+    expect(getState().error).toMatch(/^could not save: /);
+    setState({ error: null });
+    await savePlotPreset("mine");
+    expect(getState().error).toMatch(/^could not save: /);
+  });
+
   it("keeps the last of several quick changes", async () => {
     const writes: Promise<void>[] = [];
     for (let count = 1; count <= 20; count++) {

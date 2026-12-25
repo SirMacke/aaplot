@@ -13,6 +13,15 @@ export function getPlotPinStore(): PlotPinStore {
   return pinStore;
 }
 
+/** Callers do not wait for a save, so a failed one is shown in the app instead of ending it. */
+async function reportFailure(write: Promise<void>): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    setState({ error: `could not save: ${error instanceof Error ? error.message : String(error)}` });
+  }
+}
+
 export async function loadSavedPlotPins(): Promise<void> {
   if (getState().demo) return;
   const saved = await getPlotPinStore().readPins();
@@ -24,12 +33,14 @@ export async function loadSavedPlotPins(): Promise<void> {
 export async function persistPlotPins(): Promise<void> {
   const state = getState();
   if (state.demo) return;
-  await getPlotPinStore().writePins({
-    slugs: state.plotPins,
-    yField: state.plotY,
-    xField: state.plotX,
-    savedAt: new Date().toISOString(),
-  });
+  await reportFailure(
+    getPlotPinStore().writePins({
+      slugs: state.plotPins,
+      yField: state.plotY,
+      xField: state.plotX,
+      savedAt: new Date().toISOString(),
+    }),
+  );
 }
 
 export async function loadPlotPresets(): Promise<PlotPresetsData> {
@@ -46,7 +57,7 @@ export async function savePlotPreset(name: string): Promise<void> {
     demoPresets = presets;
     return;
   }
-  await getPlotPinStore().writePresets(presets);
+  await reportFailure(getPlotPinStore().writePresets(presets));
   await persistPlotPins();
 }
 
