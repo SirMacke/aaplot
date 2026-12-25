@@ -751,3 +751,137 @@ describe("frame and legend header", () => {
     expect(header).toHaveLength(row.length);
   });
 });
+
+describe("x ticks on a narrow range", () => {
+  const width = 60;
+  const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
+
+  const render = (xs: number[]): string =>
+    stripAnsi(
+      renderQuadrant(
+        xs.map((x, index) => ({ label: `m${index}`, x, y: 10 + index })),
+        { width, height: 8 },
+      ),
+    );
+
+  /** The labels on the line under the bottom border. */
+  function tickLabelLine(text: string): string[] {
+    const lines = text.split("\n");
+    const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
+    return (lines[borderIndex + 1] ?? "").match(/\$[0-9.]+/g) ?? [];
+  }
+
+  const xTickLabels = (xs: number[]): string[] => tickLabelLine(render(xs));
+
+  /** Each x tick as the column of its `┴` and the label printed under it. */
+  function xTicks(xs: number[]): Array<{ col: number; value: number }> {
+    const lines = render(xs).split("\n");
+    const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
+    const at = (lines[borderIndex] ?? "").indexOf("└");
+    const border = (lines[borderIndex] ?? "").slice(at, at + width);
+    const cols = [...border].flatMap((char, col) => (char === "┴" ? [col] : []));
+    const labels = xTickLabels(xs);
+    expect(labels).toHaveLength(cols.length);
+    return cols.map((col, index) => ({ col, value: Number((labels[index] ?? "").slice(1)) }));
+  }
+
+  /** Where `value` really is on the log axis, in cells. */
+  function trueCol(value: number, xs: number[]): number {
+    const logs = xs.map((x) => Math.log10(x));
+    const pad = (Math.max(...logs) - Math.min(...logs)) * 0.04;
+    const low = Math.min(...logs) - pad;
+    const high = Math.max(...logs) + pad;
+    return ((Math.log10(value) - low) / (high - low)) * (width - 1);
+  }
+
+  it.each([
+    { xs: [2.3, 2.35, 2.4] },
+    { xs: [3, 3.5, 4.2] },
+    { xs: [0.0511, 0.0514, 0.0519] },
+    { xs: [0.8, 1.4] },
+    // Whole-number steps: the label keeps the zeros of $10, $40 and $1400.
+    { xs: [7.2, 9.3, 11] },
+    { xs: [25, 40, 60] },
+    { xs: [1200, 1500, 1900] },
+    { xs: [120000, 150000, 190000] },
+    { xs: [1.2e9, 1.9e9] },
+    // Small steps, and a tick whose label would run past the right edge.
+    { xs: [0.00012, 0.00015, 0.00019] },
+    { xs: [0.0000031, 0.0000036, 0.0000042] },
+    { xs: [0.0001, 0.0002] },
+    { xs: [0.001, 0.002] },
+  ])("has at least two ticks, each under its own value, for $xs", ({ xs }) => {
+    const ticks = xTicks(xs);
+    expect(ticks.length).toBeGreaterThanOrEqual(2);
+    for (const tick of ticks) {
+      expect(Math.abs(tick.col - trueCol(tick.value, xs)), `$${tick.value}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it.each([
+    { xs: [7.2, 9.3, 11], labels: ["$8", "$9", "$10", "$11"] },
+    { xs: [25, 40, 60], labels: ["$30", "$40", "$50", "$60"] },
+    { xs: [1200, 1500, 1900], labels: ["$1200", "$1400", "$1600", "$1800"] },
+    { xs: [2.5, 3.2, 3.8], labels: ["$2.5", "$3", "$3.5"] },
+    { xs: [0.0001, 0.0002], labels: ["$0.0001", "$0.0002"] },
+  ])("prints $labels for $xs", ({ xs, labels }) => {
+    expect(xTickLabels(xs)).toEqual(labels);
+  });
+
+  it("prints whole prices in full for the top of the demo data", () => {
+    const text = (x: "task_cost" | "output_price") =>
+      renderModelsQuadrant(demoModels(), { top: 3, sortBy: "intelligence", x, ansi: false }).text;
+    expect(tickLabelLine(text("task_cost"))).toEqual(["$7", "$8", "$9", "$10", "$11"]);
+    expect(tickLabelLine(text("output_price"))).toEqual(["$30", "$40", "$50", "$60"]);
+  });
+
+  it("labels both axes for a single point", () => {
+    const lines = renderQuadrant([{ label: "only", x: 0.3, y: 42 }], { width, height: 8 }).split("\n");
+    const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
+    expect(lines[borderIndex + 1]).toContain("$0.3");
+    expect(lines.some((line) => /^\s*42 /.test(line))).toBe(true);
+  });
+});
+
+describe("legend model names", () => {
+  const points = [1, 2, 3].map((n) => ({
+    label: `gemini-synthetic-variant-${n}`,
+    x: n,
+    y: 10 * n,
+  }));
+  const names = (text: string): string[] =>
+    text.split("\n").flatMap((line) => /[A-C] (gemini\S*)/.exec(line)?.[1] ?? []);
+
+  it("widens the model column so slugs with a long common start stay apart", () => {
+    const text = renderQuadrant(points, { width: 40, height: 8, ansi: false });
+    expect(names(text).sort()).toEqual(points.map((point) => point.label));
+    // The header and the value columns move with the model column.
+    const lines = text.split("\n");
+    const header = lines.find((line) => line.includes("# model")) ?? "";
+    const row = lines.find((line) => line.includes("gemini-synthetic-variant-3")) ?? "";
+    expect(header).toHaveLength(row.length);
+  });
+
+  it("keeps to maxWidth and marks a cut name with an ellipsis", () => {
+    const wide = renderQuadrant(points, { width: 40, height: 8, ansi: false, maxWidth: 100 });
+    expect(names(wide).sort()).toEqual(points.map((point) => point.label));
+    const tight = renderQuadrant(points, { width: 40, height: 8, ansi: false, maxWidth: 86 });
+    for (const line of tight.split("\n")) expect(line.length).toBeLessThanOrEqual(86);
+    expect(names(tight)).toHaveLength(3);
+    for (const name of names(tight)) expect(name).toMatch(/^gemini-synthetic-v.*…$/);
+    // Never narrower than the 15 cells it always had.
+    const none = renderQuadrant(points, { width: 40, height: 8, ansi: false, maxWidth: 20 });
+    expect(names(none)).toEqual(["gemini-synthet…", "gemini-synthet…", "gemini-synthet…"]);
+  });
+});
+
+describe("corner labels in colour", () => {
+  it("shows the same labels as the plain render, faint", () => {
+    const options = { top: 25, width: 60, height: 22 } as const;
+    const colour = renderModelsQuadrant(demoModels(), { ...options, colorize: true }).text;
+    const plain = renderModelsQuadrant(demoModels(), { ...options, ansi: false }).text;
+    expect(colour.replace(/\x1b\[[0-9;]*m/g, "")).toBe(plain);
+    expect(plain).toContain("cheap + smart");
+    expect(colour).toContain("\x1b[2mcheap + smart\x1b[22m");
+  });
+});

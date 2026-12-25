@@ -103,6 +103,7 @@ export function PlotTab(props: PlotTabProps) {
     ascii: props.ascii,
     width: plotWidth,
     height: plotHeight,
+    maxWidth: props.width,
     top: 25,
     sortBy: "intelligence",
     y: props.yField,
