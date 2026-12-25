@@ -751,3 +751,93 @@ describe("frame and legend header", () => {
     expect(header).toHaveLength(row.length);
   });
 });
+
+describe("x ticks on a narrow range", () => {
+  const width = 60;
+  const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
+
+  /** Each x tick as the column of its `┴` and the label printed under it. */
+  function xTicks(xs: number[]): Array<{ col: number; value: number }> {
+    const points = xs.map((x, index) => ({ label: `m${index}`, x, y: 10 + index }));
+    const lines = stripAnsi(renderQuadrant(points, { width, height: 8 })).split("\n");
+    const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
+    const at = (lines[borderIndex] ?? "").indexOf("└");
+    const border = (lines[borderIndex] ?? "").slice(at, at + width);
+    const cols = [...border].flatMap((char, col) => (char === "┴" ? [col] : []));
+    const labels = (lines[borderIndex + 1] ?? "").match(/\$[0-9.]+/g) ?? [];
+    expect(labels).toHaveLength(cols.length);
+    return cols.map((col, index) => ({ col, value: Number((labels[index] ?? "").slice(1)) }));
+  }
+
+  /** Where `value` really is on the log axis, in cells. */
+  function trueCol(value: number, xs: number[]): number {
+    const logs = xs.map((x) => Math.log10(x));
+    const pad = (Math.max(...logs) - Math.min(...logs)) * 0.04;
+    const low = Math.min(...logs) - pad;
+    const high = Math.max(...logs) + pad;
+    return ((Math.log10(value) - low) / (high - low)) * (width - 1);
+  }
+
+  it.each([
+    { xs: [2.3, 2.35, 2.4] },
+    { xs: [3, 3.5, 4.2] },
+    { xs: [0.0511, 0.0514, 0.0519] },
+    { xs: [0.8, 1.4] },
+  ])("has at least two ticks, each under its own value, for $xs", ({ xs }) => {
+    const ticks = xTicks(xs);
+    expect(ticks.length).toBeGreaterThanOrEqual(2);
+    for (const tick of ticks) {
+      expect(Math.abs(tick.col - trueCol(tick.value, xs)), `$${tick.value}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("labels both axes for a single point", () => {
+    const lines = renderQuadrant([{ label: "only", x: 0.3, y: 42 }], { width, height: 8 }).split("\n");
+    const borderIndex = lines.findIndex((line) => /^\s+└/.test(line));
+    expect(lines[borderIndex + 1]).toContain("$0.3");
+    expect(lines.some((line) => /^\s*42 /.test(line))).toBe(true);
+  });
+});
+
+describe("legend model names", () => {
+  const points = [1, 2, 3].map((n) => ({
+    label: `gemini-synthetic-variant-${n}`,
+    x: n,
+    y: 10 * n,
+  }));
+  const names = (text: string): string[] =>
+    text.split("\n").flatMap((line) => /[A-C] (gemini\S*)/.exec(line)?.[1] ?? []);
+
+  it("widens the model column so slugs with a long common start stay apart", () => {
+    const text = renderQuadrant(points, { width: 40, height: 8, ansi: false });
+    expect(names(text).sort()).toEqual(points.map((point) => point.label));
+    // The header and the value columns move with the model column.
+    const lines = text.split("\n");
+    const header = lines.find((line) => line.includes("# model")) ?? "";
+    const row = lines.find((line) => line.includes("gemini-synthetic-variant-3")) ?? "";
+    expect(header).toHaveLength(row.length);
+  });
+
+  it("keeps to maxWidth and marks a cut name with an ellipsis", () => {
+    const wide = renderQuadrant(points, { width: 40, height: 8, ansi: false, maxWidth: 100 });
+    expect(names(wide).sort()).toEqual(points.map((point) => point.label));
+    const tight = renderQuadrant(points, { width: 40, height: 8, ansi: false, maxWidth: 86 });
+    for (const line of tight.split("\n")) expect(line.length).toBeLessThanOrEqual(86);
+    expect(names(tight)).toHaveLength(3);
+    for (const name of names(tight)) expect(name).toMatch(/^gemini-synthetic-v.*…$/);
+    // Never narrower than the 15 cells it always had.
+    const none = renderQuadrant(points, { width: 40, height: 8, ansi: false, maxWidth: 20 });
+    expect(names(none)).toEqual(["gemini-synthet…", "gemini-synthet…", "gemini-synthet…"]);
+  });
+});
+
+describe("corner labels in colour", () => {
+  it("shows the same labels as the plain render, faint", () => {
+    const options = { top: 25, width: 60, height: 22 } as const;
+    const colour = renderModelsQuadrant(demoModels(), { ...options, colorize: true }).text;
+    const plain = renderModelsQuadrant(demoModels(), { ...options, ansi: false }).text;
+    expect(colour.replace(/\x1b\[[0-9;]*m/g, "")).toBe(plain);
+    expect(plain).toContain("cheap + smart");
+    expect(colour).toContain("\x1b[2mcheap + smart\x1b[22m");
+  });
+});

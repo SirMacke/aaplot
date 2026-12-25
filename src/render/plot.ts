@@ -16,6 +16,8 @@ const CORNER_GAP = 2;
 const LEGEND_GAP = "    ";
 const LEGEND_X_WIDTH = 7;
 const LEGEND_Y_WIDTH = 6;
+const LABEL_DIM_ON = "\x1b[2m";
+const LABEL_DIM_OFF = "\x1b[22m";
 
 export interface PlotPoint {
   label: string;
@@ -49,6 +51,12 @@ export interface QuadrantPlotOptions {
   logX?: boolean;
   ascii?: boolean;
   legendWidth?: number;
+  /**
+   * Columns available for a whole line (the terminal width). The legend's
+   * model column grows from its `legendWidth` share to the longest label, as
+   * far as this allows; without it the column fits the longest label.
+   */
+  maxWidth?: number;
   cornerLabels?: readonly [string, string, string, string];
   xFormat?: (value: number) => string;
   yFormat?: (value: number) => string;
@@ -86,6 +94,7 @@ interface ResolvedOptions {
   logX: boolean;
   ascii: boolean;
   legendWidth: number;
+  maxWidth: number | null;
   cornerLabels: readonly [string, string, string, string];
   xFormat: (value: number) => string;
   yFormat: (value: number) => string;
@@ -172,6 +181,7 @@ function resolveOptions(options: QuadrantPlotOptions): ResolvedOptions {
     logX: options.logX ?? true,
     ascii: options.ascii ?? false,
     legendWidth: options.legendWidth ?? 31,
+    maxWidth: options.maxWidth ?? null,
     cornerLabels: options.cornerLabels ?? DEFAULT_CORNER_LABELS,
     xFormat: options.xFormat ?? formatPlotX,
     yFormat: options.yFormat ?? compactNumber,
@@ -416,13 +426,16 @@ function writeAt(chars: string[], start: number, text: string): void {
  * is one visible column (a marker may carry its own ANSI codes), so the
  * overwrite never splits an escape sequence. Returns false, writing nothing,
  * when the span is out of range, would hide a marker, or would end flush
- * against one: the cell on either side of the label must be free too.
+ * against one: the cell on either side of the label must be free too. With
+ * `dim` the label is wrapped in one faint span, opened in its first cell and
+ * closed in its last.
  */
 function writeLabel(
   cells: string[],
   row: readonly CellState[],
   start: number,
   chars: string[],
+  dim: boolean,
 ): boolean {
   const end = start + chars.length;
   if (start < 0 || end > cells.length) return false;
@@ -430,7 +443,9 @@ function writeLabel(
     if (row[col]?.letter != null) return false;
   }
   chars.forEach((char, index) => {
-    cells[start + index] = char;
+    const on = dim && index === 0 ? LABEL_DIM_ON : "";
+    const off = dim && index === chars.length - 1 ? LABEL_DIM_OFF : "";
+    cells[start + index] = `${on}${char}${off}`;
   });
   return true;
 }
@@ -442,7 +457,8 @@ function writeLabel(
  * marker slides toward the line, and is left out when no span is free: it
  * never covers a marker, either median line or the other label. The caller
  * skips a row the horizontal median line runs through, where every cell is
- * part of the line.
+ * part of the line. Among coloured markers the labels are faint, so the
+ * markers stay the loudest thing on the canvas.
  */
 function applyCornerLabels(
   cells: string[],
@@ -458,10 +474,10 @@ function applyCornerLabels(
   const right = [...(topRow ? tr : br)];
   const divider = medianCol ?? Math.floor(canvasWidth / 2);
   for (let start = CORNER_GAP; start + left.length <= divider; start++) {
-    if (writeLabel(cells, row, start, left)) break;
+    if (writeLabel(cells, row, start, left, options.colorize)) break;
   }
   for (let start = canvasWidth - right.length - CORNER_GAP; start > divider; start--) {
-    if (writeLabel(cells, row, start, right)) break;
+    if (writeLabel(cells, row, start, right, options.colorize)) break;
   }
 }
 
@@ -503,7 +519,9 @@ function computeYTickRows(points: PlotPoint[], options: ResolvedOptions, layout:
   const max = Math.max(...values);
   const rows: TickRow[] = [];
   const used = new Set<number>();
-  for (const tick of niceTicks(min, max, 6)) {
+  // Equal values (a single point) leave no range to step through: label the value.
+  const ticks = max > min ? niceTicks(min, max, 6) : [min];
+  for (const tick of ticks) {
     const yDot = clampDot(layout.yToDotTop(tick), layout.canvas.heightDots - 1);
     const row = layout.canvas.braille ? Math.floor(yDot / 4) : yDot;
     if (used.has(row)) continue;
@@ -517,17 +535,50 @@ function computeXTickCols(points: PlotPoint[], options: ResolvedOptions, layout:
   const values = points.map((point) => point.x);
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const ticks = options.logX ? logTicks(min, max) : niceTicks(min, max, 4);
+  const lastDot = layout.canvas.widthDots - 1;
+  // A tick outside the drawn range is not moved onto the edge column, where
+  // it would sit under a value it does not have.
+  const onAxis = (tick: number): boolean => {
+    const dot = layout.xToDot(tick);
+    return dot >= -0.5 && dot <= lastDot + 0.5;
+  };
+  let ticks = (options.logX ? logTicks(min, max) : niceTicks(min, max, 4))
+    .filter(onAxis)
+    .map((tick) => ({ tick, label: options.xFormat(tick) }));
+  // A range too narrow for two 1/2/5 ticks gets even steps over the range
+  // itself, labelled with the decimals that step needs. Five steps: the step
+  // is then at most half the range, so at least two ticks fall inside it.
+  if (options.logX && ticks.length < 2) {
+    const steps = max > min ? niceTicks(min, max, 5).filter(onAxis) : [min];
+    const step = steps.length > 1 ? (steps[1] ?? 0) - (steps[0] ?? 0) : 0;
+    if (steps.length > ticks.length) {
+      ticks = steps.map((tick) => ({ tick, label: stepLabel(options.xFormat, tick, step) }));
+    }
+  }
   const cols: TickCol[] = [];
   const used = new Set<number>();
-  for (const tick of ticks) {
-    const xDot = clampDot(layout.xToDot(tick), layout.canvas.widthDots - 1);
+  for (const { tick, label } of ticks) {
+    const xDot = clampDot(layout.xToDot(tick), lastDot);
     const col = layout.canvas.braille ? Math.floor(xDot / 2) : xDot;
     if (used.has(col)) continue;
     used.add(col);
-    cols.push({ col, label: options.xFormat(tick) });
+    cols.push({ col, label });
   }
   return cols;
+}
+
+/**
+ * A tick label precise enough for its step: `format`'s unit prefix ("$") and
+ * the value with the decimals of `step`, so $2.35 between $2.3 and $2.4 is not
+ * rounded onto a neighbour. With no step (a single tick) it is `format(value)`.
+ */
+function stepLabel(format: (value: number) => string, value: number, step: number): string {
+  const formatted = format(value);
+  if (!(step > 0)) return formatted;
+  const prefix = /^[^\d-]*/.exec(formatted)?.[0] ?? "";
+  // The epsilon keeps a step of 0.1 that arrives as 0.0999… at one decimal.
+  const decimals = Math.min(12, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+  return `${prefix}${trimTrailingZeros(value.toFixed(decimals))}`;
 }
 
 function gutterWidthFor(labels: string[]): number {
@@ -536,6 +587,30 @@ function gutterWidthFor(labels: string[]): number {
 
 function truncate(text: string, width: number): string {
   return text.length > width ? text.slice(0, width) : text;
+}
+
+/** Like `truncate`, but the last cell kept is an ellipsis: the cut is visible. */
+function truncateName(text: string, width: number): string {
+  if (text.length <= width) return text;
+  return width > 0 ? `${text.slice(0, width - 1)}…` : "";
+}
+
+/**
+ * Width of the legend's model column: the longest plotted label, so that two
+ * slugs with a long common start stay apart, but at least the `legendWidth`
+ * share and at most what `maxWidth` leaves beside the canvas.
+ */
+function legendModelWidth(
+  placed: PlacedMarker[],
+  options: ResolvedOptions,
+  gutterWidth: number,
+): number {
+  const fixed = 2 + LEGEND_X_WIDTH + 1 + LEGEND_Y_WIDTH;
+  const base = options.legendWidth - fixed;
+  const longest = Math.max(0, ...placed.map((marker) => marker.point.label.length));
+  const legendCol = gutterWidth + 1 + options.width + LEGEND_GAP.length;
+  const room = options.maxWidth === null ? longest : options.maxWidth - legendCol - fixed;
+  return Math.max(base, Math.min(longest, room));
 }
 
 const LEGEND_HEADER_BOLD_ON = "\x1b[1m";
@@ -556,8 +631,7 @@ function formatLegendHeaderCol(
   return isActive && ansi ? `${LEGEND_HEADER_BOLD_ON}${padded}${LEGEND_HEADER_BOLD_OFF}` : padded;
 }
 
-function legendHeader(options: ResolvedOptions): string {
-  const modelWidth = options.legendWidth - 2 - LEGEND_X_WIDTH - 1 - LEGEND_Y_WIDTH;
+function legendHeader(options: ResolvedOptions, modelWidth: number): string {
   const modelCol = formatLegendHeaderCol(
     "model",
     "model",
@@ -574,7 +648,7 @@ function legendHeader(options: ResolvedOptions): string {
 }
 
 function legendLine(marker: PlacedMarker, options: ResolvedOptions, modelWidth: number): string {
-  const label = truncate(marker.point.label, modelWidth);
+  const label = truncateName(marker.point.label, modelWidth);
   const x = options.xFormat(marker.point.x);
   const y = options.yFormat(marker.point.y);
   const outstanding = options.outstanding.has(marker.point.label);
@@ -617,8 +691,11 @@ function clampLegendOffset(offset: number, total: number, pageSize: number): num
   return Math.max(0, Math.min(offset, total - pageSize));
 }
 
-function legendLinesFor(placed: PlacedMarker[], options: ResolvedOptions): string[] {
-  const modelWidth = options.legendWidth - 2 - LEGEND_X_WIDTH - 1 - LEGEND_Y_WIDTH;
+function legendLinesFor(
+  placed: PlacedMarker[],
+  options: ResolvedOptions,
+  modelWidth: number,
+): string[] {
   const lines: string[] = [];
   const limit = options.height;
   const pageSize = Math.max(1, limit - 2);
@@ -740,7 +817,8 @@ export function renderQuadrantDetailed(
   const yTicks = computeYTickRows(valid, resolved, layout);
   const xTicks = computeXTickCols(valid, resolved, layout);
   const gutterWidth = gutterWidthFor(yTicks.map((tick) => tick.label));
-  const legendLines = legendLinesFor(placed, resolved);
+  const modelWidth = legendModelWidth(placed, resolved, gutterWidth);
+  const legendLines = legendLinesFor(placed, resolved, modelWidth);
   const cornerRows = new Set([0, resolved.height - 1]);
   const medianCol =
     layout.medianXDot === null
@@ -758,10 +836,10 @@ export function renderQuadrantDetailed(
     row.map((cell) => renderCell(layout.canvas, cell, resolved)),
   );
 
-  lines.push(topBorder(resolved, gutterWidth, legendHeader(resolved)));
+  lines.push(topBorder(resolved, gutterWidth, legendHeader(resolved, modelWidth)));
   for (let row = 0; row < resolved.height; row++) {
     const cells = canvasRows[row] ?? [];
-    if (cornerRows.has(row) && row !== medianRow && !resolved.colorize) {
+    if (cornerRows.has(row) && row !== medianRow) {
       const cellRow = layout.canvas.cells[row] ?? [];
       applyCornerLabels(cells, cellRow, resolved.width, row === 0, medianCol, resolved);
     }
@@ -828,6 +906,8 @@ export interface ModelsPlotOptions {
   ansi?: boolean;
   width?: number;
   height?: number;
+  /** Columns available for a whole line; see `QuadrantPlotOptions.maxWidth`. */
+  maxWidth?: number;
   title?: string;
   pinSlugs?: string[];
   pinFill?: boolean;
@@ -994,6 +1074,7 @@ export function renderModelsQuadrant(
     ascii: options.ascii ?? false,
     colorize: options.colorize ?? false,
     ...(options.ansi !== undefined ? { ansi: options.ansi } : {}),
+    ...(options.maxWidth !== undefined ? { maxWidth: options.maxWidth } : {}),
     cornerLabels: info.cornerLabels,
     outstanding: info.outstanding,
     total: info.total,
