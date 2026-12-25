@@ -66,6 +66,18 @@ describe("parseArgs", () => {
     expect(parseArgs(["--min-quality", ""]).error).toBe(`--min-quality needs a number, got ""`);
     expect(parseArgs(["--max-cost", "-1"]).maxCost).toBe(-1);
   });
+
+  it("rejects --creator without a name", () => {
+    expect(parseArgs(["models", "--creator"]).error).toBe("--creator needs a name");
+    expect(parseArgs(["models", "--creator", ""]).error).toBe("--creator needs a name");
+    expect(parseArgs(["models", "--creator", " "]).error).toBe("--creator needs a name");
+    expect(parseArgs(["models", "--creator", "--json"])).toMatchObject({
+      creator: null,
+      json: true,
+      error: "--creator needs a name",
+    });
+    expect(parseArgs(["--creator", "-h"])).toMatchObject({ creator: null, help: true });
+  });
 });
 
 describe("parseArgs one-shot commands", () => {

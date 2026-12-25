@@ -466,7 +466,8 @@ describe("corner labels", () => {
     expect(all.nearMarker).toEqual([]);
     expect(all.wrongSide).toEqual([]);
     expect(all.hiddenMedian).toEqual([]);
-  });
+    // Thousands of renders: well past the default 5 s on a slow or busy machine.
+  }, 120_000);
 
   it("slides a label away from a marker and leaves a blank cell between them", () => {
     const info = modelsToPoints(demoModels(), { y: "engineering", top: 10 });

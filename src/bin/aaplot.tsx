@@ -17,8 +17,18 @@ if (args.error !== null) {
 }
 
 if (args.command !== "tui") {
+  // `aaplot models | head` closes the pipe before all output is written.
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EPIPE") process.exit(0);
+    throw error;
+  });
   const { runOneShot } = await import("../ui/oneshot.js");
   process.exitCode = await runOneShot(args, { stdout: process.stdout, stderr: process.stderr });
+} else if (!process.stdin.isTTY || !process.stdout.isTTY) {
+  process.stderr.write(
+    "aaplot: the TUI needs a terminal; in scripts use aaplot models, plot or compare\n",
+  );
+  process.exitCode = 2;
 } else {
   const [{ render }, React, { default: App }] = await Promise.all([
     import("ink"),
