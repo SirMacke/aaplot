@@ -95,7 +95,7 @@ function TabContent(props: {
   }
 }
 
-function needsNewKey(error: unknown): boolean {
+function needsNewKey(error: unknown): error is ApiError {
   return error instanceof ApiError && (error.status === 401 || error.kind === "key");
 }
 
