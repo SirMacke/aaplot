@@ -605,11 +605,12 @@ function legendModelWidth(
   options: ResolvedOptions,
   gutterWidth: number,
 ): number {
-  const fixed = 2 + LEGEND_X_WIDTH + 1 + LEGEND_Y_WIDTH;
-  const base = options.legendWidth - fixed;
+  const base = options.legendWidth - 2 - LEGEND_X_WIDTH - 1 - LEGEND_Y_WIDTH;
   const longest = Math.max(0, ...placed.map((marker) => marker.point.label.length));
+  // A legend row is: star, marker, blank, name, x, blank, y.
+  const beside = 3 + LEGEND_X_WIDTH + 1 + LEGEND_Y_WIDTH;
   const legendCol = gutterWidth + 1 + options.width + LEGEND_GAP.length;
-  const room = options.maxWidth === null ? longest : options.maxWidth - legendCol - fixed;
+  const room = options.maxWidth === null ? longest : options.maxWidth - legendCol - beside;
   return Math.max(base, Math.min(longest, room));
 }
 
