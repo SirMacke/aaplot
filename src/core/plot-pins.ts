@@ -1,6 +1,7 @@
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { X_FIELDS, Y_FIELDS, type XField, type YField } from "../render/plot.js";
+import { writePrivateFile } from "./atomic-write.js";
 
 export const PLOT_PINS_FILE = "plot-pins.json";
 export const PLOT_PRESETS_FILE = "plot-presets.json";
@@ -56,7 +57,17 @@ export function togglePlotPin(pins: string[], slug: string): string[] {
 }
 
 export class PlotPinStore {
+  private lastWrite: Promise<void> = Promise.resolve();
+
   constructor(private readonly configDir: string) {}
+
+  /** One write at a time, so quick key presses end on the newest state. */
+  private write(file: string, data: unknown): Promise<void> {
+    const text = `${JSON.stringify(data, null, 2)}\n`;
+    const done = this.lastWrite.then(() => writePrivateFile(file, text));
+    this.lastWrite = done.catch(() => {});
+    return done;
+  }
 
   private pinsPath(): string {
     return path.join(this.configDir, PLOT_PINS_FILE);
@@ -84,17 +95,13 @@ export class PlotPinStore {
   }
 
   async writePins(data: PlotPinsData): Promise<void> {
-    await mkdir(this.configDir, { recursive: true });
     const payload: PlotPinsData = {
       slugs: normalizePlotPins(data.slugs),
       savedAt: data.savedAt,
       ...(data.yField !== undefined ? { yField: data.yField } : {}),
       ...(data.xField !== undefined ? { xField: data.xField } : {}),
     };
-    await writeFile(this.pinsPath(), `${JSON.stringify(payload, null, 2)}\n`);
-    if (process.platform !== "win32") {
-      await chmod(this.pinsPath(), 0o600);
-    }
+    await this.write(this.pinsPath(), payload);
   }
 
   async readPresets(): Promise<PlotPresetsData> {
@@ -119,10 +126,6 @@ export class PlotPinStore {
   }
 
   async writePresets(data: PlotPresetsData): Promise<void> {
-    await mkdir(this.configDir, { recursive: true });
-    await writeFile(this.presetsPath(), `${JSON.stringify(data, null, 2)}\n`);
-    if (process.platform !== "win32") {
-      await chmod(this.presetsPath(), 0o600);
-    }
+    await this.write(this.presetsPath(), data);
   }
 }
