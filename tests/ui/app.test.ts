@@ -420,7 +420,7 @@ describe("App shell", () => {
       loadArena,
     };
     const { stdout } = mountApp({
-      keyStore: { read: async () => "test-key" } as unknown as KeyStore,
+      keyStore: { read: async () => "test-key", isEnvKey: () => false } as unknown as KeyStore,
       widthOverride: 140,
       serviceFactory: () => service as unknown as DataService,
     });
