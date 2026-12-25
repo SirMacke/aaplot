@@ -2,6 +2,7 @@ import { Box, Text, useApp, useInput, useStdout } from "ink";
 import React from "react";
 import { ApiError } from "../api/client.js";
 import { demoModels, demoArenas } from "../api/demo.js";
+import type { MediaArenaKind } from "../api/schemas.js";
 import { FileCache } from "../core/cache.js";
 import { API_KEY_ENV_VAR, KeyStore, getConfigPaths } from "../core/config.js";
 import { DataService } from "../core/data.js";
@@ -149,6 +150,18 @@ export default function App(props: AppProps) {
           throw reason.error;
         }
         const current = getState();
+        const arenas = { ...current.data.arenas, ...snapshot.arenas };
+        let arenaStaleReasons = current.data.arenaStaleReasons;
+        if (snapshot.staleReason == null) {
+          // This load worked, with this key. A reason an arena was old for
+          // dates from before it: a key since replaced, a network since back.
+          // Those arenas go, reason and entries, so the Media tab asks once
+          // more for the one on screen and for the others when they are opened.
+          for (const kind of Object.keys(arenaStaleReasons) as MediaArenaKind[]) {
+            if (arenaStaleReasons[kind] != null) delete arenas[kind];
+          }
+          arenaStaleReasons = {};
+        }
         setState({
           screen: "main",
           error: null,
@@ -161,8 +174,8 @@ export default function App(props: AppProps) {
             stale: snapshot.stale,
             staleReason: snapshot.staleReason,
             cacheWriteError: snapshot.cacheWriteError,
-            arenas: { ...current.data.arenas, ...snapshot.arenas },
-            arenaStaleReasons: current.data.arenaStaleReasons,
+            arenas,
+            arenaStaleReasons,
           },
         });
       } catch (error) {
