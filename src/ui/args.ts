@@ -123,10 +123,12 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === "--version" || arg === "-v") args.version = true;
     else if (arg === "--creator") {
       const value = argv[index + 1];
-      if (value !== undefined && value !== "") {
-        args.creator = value;
-        index++;
+      if (value === undefined || value.trim() === "" || value.startsWith("-")) {
+        fail("--creator needs a name");
+        continue;
       }
+      args.creator = value;
+      index++;
     } else if (arg === "--min-quality" || arg === "--max-cost") {
       const value = argv[index + 1];
       const given = value !== undefined && !value.startsWith("--") ? value : undefined;
