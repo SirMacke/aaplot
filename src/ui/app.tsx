@@ -95,6 +95,10 @@ function TabContent(props: {
   }
 }
 
+function isRejectedKey(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
 export default function App(props: AppProps) {
   const state = useAppState();
   const { exit } = useApp();
@@ -135,8 +139,15 @@ export default function App(props: AppProps) {
 
   const load = React.useCallback(
     async (apiKey: string, force = false) => {
+      let hasCachedData = false;
       try {
         const snapshot = await makeService(apiKey).loadModels(force ? { force: true } : {});
+        const reason = snapshot.staleReason;
+        if (force && reason?.kind === "error" && isRejectedKey(reason.error)) {
+          // The user asked for new data, which takes a new key.
+          hasCachedData = true;
+          throw reason.error;
+        }
         const current = getState();
         setState({
           screen: "main",
@@ -155,11 +166,12 @@ export default function App(props: AppProps) {
           },
         });
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
+        if (isRejectedKey(error)) {
           // AA_API_KEY wins over a saved key at every start, so pasting a new
           // key cannot fix a rejected one from the environment for good.
           const fromEnv = keyStore.isEnvKey(apiKey);
-          await keyStore.forget(apiKey);
+          // Without a key the next start could not show the cached data.
+          if (!hasCachedData) await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",

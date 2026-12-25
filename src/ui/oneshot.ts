@@ -35,11 +35,11 @@ export const DEMO_META: DatasetMeta = {
   stale: false,
 };
 
-const REJECTED_KEY = `the API rejected your key (401) — check ${API_KEY_ENV_VAR} or run aaplot to paste a new one`;
+const REJECTED_KEY = `the API rejected your key (401) — check ${API_KEY_ENV_VAR} or run aaplot`;
 
 function cliErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return REJECTED_KEY;
+    if (error.status === 401) return `${REJECTED_KEY} to paste a new one`;
     if (error.kind === "network") {
       return "no network and no cached data — retry online, or use --demo";
     }
@@ -49,7 +49,8 @@ function cliErrorMessage(error: unknown): string {
 
 function staleErrorMessage(error: Error): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return REJECTED_KEY;
+    // With cached data the app starts on the tables; a refresh there asks for the key.
+    if (error.status === 401) return `${REJECTED_KEY} and press r to paste a new one`;
     // errorMessage() says there is no cached data, which is not so here.
     if (error.kind === "network") return error.message;
   }

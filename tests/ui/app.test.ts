@@ -363,6 +363,75 @@ describe("App shell", () => {
     }
   });
 
+  it("asks for a new key when a refresh with cached data finds the saved one rejected", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-rejected-"));
+    try {
+      const keyStore = new KeyStore(dir, {});
+      await keyStore.write("stored-key");
+      const service = {
+        loadModels: vi.fn(async () => ({
+          models: demoModels(),
+          rateLimit: null,
+          indexVersion: 5,
+          storedAt: Date.now(),
+          fromCache: true,
+          stale: true,
+          staleReason: { kind: "error", error: new ApiError("invalid key", "http", 401) },
+          cacheWriteError: null,
+          arenas: {},
+        })),
+      };
+      const { stdout, stdin } = mountApp({
+        keyStore,
+        widthOverride: 140,
+        serviceFactory: () => service as unknown as DataService,
+      });
+
+      await waitForFrame(stdout, "35/35");
+      stdin.write("r");
+      await waitForFrame(stdout, "rejected by the API (401)");
+      // Until a new key replaces it, so the next start still shows the cached data.
+      expect(await keyStore.read()).toBe("stored-key");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("asks once for an arena without entries", async () => {
+    const loadArena = vi.fn(async () => ({
+      entries: [],
+      rateLimit: null,
+      fromCache: false,
+      staleReason: null,
+      cacheWriteError: new Error("EACCES: permission denied"),
+    }));
+    const service = {
+      loadModels: vi.fn(async () => ({
+        models: demoModels(),
+        rateLimit: null,
+        indexVersion: 5,
+        storedAt: Date.now(),
+        fromCache: false,
+        stale: false,
+        staleReason: null,
+        cacheWriteError: null,
+        arenas: {},
+      })),
+      loadArena,
+    };
+    const { stdout } = mountApp({
+      keyStore: { read: async () => "test-key" } as unknown as KeyStore,
+      widthOverride: 140,
+      serviceFactory: () => service as unknown as DataService,
+    });
+
+    await waitForFrame(stdout, "35/35");
+    setState({ tab: "media" });
+    await vi.waitFor(() => expect(getState().data.arenas.tts).toEqual([]));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(loadArena).toHaveBeenCalledTimes(1);
+  });
+
   it("renders a compact tab bar in narrow terminals", async () => {
     const { stdout } = mountApp({ demo: true, widthOverride: 80 });
 

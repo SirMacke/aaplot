@@ -164,6 +164,16 @@ describe("ApiClient retries", () => {
     await expect(client.getArena("tts")).rejects.toMatchObject({ kind: "network" });
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
+
+  it("names a key that cannot be sent, without a request and without showing the key", async () => {
+    const fetchFn = vi.fn() as unknown as typeof fetch;
+    const client = new ApiClient({ apiKey: "abc\u2014def", fetchFn, sleepFn: makeSleep() });
+    const error = await client.getArena("tts").catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ kind: "key", status: null });
+    expect((error as ApiError).message).toContain("character that cannot be sent");
+    expect((error as ApiError).message).not.toContain("abc");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
 });
 
 describe("ApiClient errors", () => {

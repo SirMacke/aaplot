@@ -21,7 +21,8 @@ const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_PAGES = 50;
 
-export type ApiErrorKind = "http" | "network" | "schema";
+/** `key`: the API key cannot be put in a request header, so nothing was sent. */
+export type ApiErrorKind = "http" | "network" | "schema" | "key";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -186,17 +187,32 @@ export class ApiClient {
     return query.length > 0 ? `${this.baseUrl}${path}?${query}` : `${this.baseUrl}${path}`;
   }
 
+  private requestHeaders(): Record<string, string> {
+    const headers = { "x-api-key": this.apiKey, accept: "application/json" };
+    try {
+      // fetch() would throw the same error, but there it looks like a network error.
+      new Headers(headers);
+    } catch {
+      throw new ApiError(
+        "the API key has a character that cannot be sent, such as a long dash — copy the key again",
+        "key",
+      );
+    }
+    return headers;
+  }
+
   private backoffMs(attempt: number): number {
     return 500 * 2 ** attempt;
   }
 
   private async requestJson(path: string, params: Record<string, string>): Promise<JsonResponse> {
     const url = this.buildUrl(path, params);
+    const headers = this.requestHeaders();
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
         response = await this.fetchFn(url, {
-          headers: { "x-api-key": this.apiKey, accept: "application/json" },
+          headers,
           signal: AbortSignal.timeout(this.timeoutMs),
         });
       } catch (error) {
