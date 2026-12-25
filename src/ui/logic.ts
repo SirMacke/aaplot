@@ -1,5 +1,7 @@
 import { ApiError } from "../api/client.js";
 import type { RateLimit } from "../api/schemas.js";
+import { API_KEY_ENV_VAR } from "../core/config.js";
+import type { StaleReason } from "../core/data.js";
 import type { Screen, TabId } from "./store.js";
 
 export const TABS: readonly TabId[] = ["models", "plot", "compare", "media"];
@@ -102,6 +104,35 @@ export function formatQuota(rateLimit: RateLimit | null, now: number): string {
   const label = `quota ${rateLimit.remaining}/${rateLimit.limit}`;
   if (rateLimit.remaining <= 0) return `${label} exhausted · resets in ${formatDuration(resetMs)}`;
   return `${label} · resets in ${formatDuration(resetMs)}`;
+}
+
+export interface FooterNotice {
+  text: string;
+  /** Something the user has to act on, so the footer does not dim it. */
+  alert: boolean;
+}
+
+/**
+ * Why old data is on screen, in a few words for the footer. `keyFromEnv` says
+ * the key in use is the one from `AA_API_KEY`, so a rejection names it.
+ */
+export function describeStaleReason(reason: StaleReason, keyFromEnv: boolean): FooterNotice {
+  if (reason.kind === "offline") return { text: "offline", alert: false };
+  if (reason.kind === "quota") return { text: "daily quota used up", alert: false };
+  const { error } = reason;
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return { text: `${keyFromEnv ? API_KEY_ENV_VAR : "saved API key"} rejected (401)`, alert: true };
+    }
+    if (error.status === 403) return { text: "key's tier cannot access this data (403)", alert: true };
+    if (error.status === 429) return { text: "rate limited by the API (429)", alert: false };
+    if (error.kind === "schema") {
+      return { text: "API response changed, aaplot may need an update", alert: true };
+    }
+    if (error.kind === "network") return { text: "no network", alert: false };
+    if (error.status !== null) return { text: `API error (HTTP ${error.status})`, alert: true };
+  }
+  return { text: `refresh failed: ${error.message}`, alert: true };
 }
 
 export function formatFreshness(storedAt: number | null, now: number): string {

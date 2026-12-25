@@ -3,7 +3,7 @@ import React from "react";
 import { ApiError } from "../api/client.js";
 import { demoModels, demoArenas } from "../api/demo.js";
 import { FileCache } from "../core/cache.js";
-import { KeyStore, getConfigPaths } from "../core/config.js";
+import { API_KEY_ENV_VAR, KeyStore, getConfigPaths } from "../core/config.js";
 import { DataService } from "../core/data.js";
 import { Footer } from "./footer.js";
 import { Help } from "./help.js";
@@ -156,11 +156,16 @@ export default function App(props: AppProps) {
         });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
+          // AA_API_KEY wins over a saved key at every start, so pasting a new
+          // key cannot fix a rejected one from the environment for good.
+          const fromEnv = keyStore.isEnvKey(apiKey);
           await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",
-            error: "that key was rejected by the API (401) — check it and paste again",
+            error: fromEnv
+              ? `${API_KEY_ENV_VAR} was rejected by the API (401)\nfix or unset it — at the next start it replaces a key pasted here`
+              : "that key was rejected by the API (401) — check it and paste again",
           });
           return;
         }
@@ -327,7 +332,12 @@ export default function App(props: AppProps) {
           rateLimit={state.data.rateLimit}
           storedAt={state.data.storedAt}
           indexVersion={state.data.indexVersion}
-          stale={state.data.stale}
+          staleReason={state.data.staleReason}
+          arenaStaleReason={
+            state.tab === "media" ? (state.data.arenaStaleReasons[state.mediaArena] ?? null) : null
+          }
+          cacheWriteError={state.data.cacheWriteError}
+          keyFromEnv={state.apiKey !== null && keyStore.isEnvKey(state.apiKey)}
         />
       ) : null}
     </Box>

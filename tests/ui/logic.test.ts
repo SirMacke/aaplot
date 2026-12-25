@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import {
   cycleTab,
+  describeStaleReason,
   errorMessage,
   formatDuration,
   formatFreshness,
@@ -85,6 +86,47 @@ describe("formatQuota", () => {
 
   it("handles missing rate limit info", () => {
     expect(formatQuota(null, 0)).toBe("quota —");
+  });
+});
+
+describe("describeStaleReason", () => {
+  const failed = (error: Error) => describeStaleReason({ kind: "error", error }, false);
+
+  it("keeps offline for offline mode and a used-up quota apart from failures", () => {
+    expect(describeStaleReason({ kind: "offline" }, false)).toEqual({ text: "offline", alert: false });
+    expect(describeStaleReason({ kind: "quota", resetsAt: 0 }, false)).toEqual({
+      text: "daily quota used up",
+      alert: false,
+    });
+    expect(failed(new ApiError("network error: fetch failed", "network"))).toEqual({
+      text: "no network",
+      alert: false,
+    });
+  });
+
+  it("names the key that was rejected", () => {
+    const reason = { kind: "error", error: new ApiError("invalid key", "http", 401) } as const;
+    expect(describeStaleReason(reason, false)).toEqual({
+      text: "saved API key rejected (401)",
+      alert: true,
+    });
+    expect(describeStaleReason(reason, true)).toEqual({ text: "AA_API_KEY rejected (401)", alert: true });
+  });
+
+  it("says when the API changed or answered with an error", () => {
+    expect(failed(new ApiError("unexpected models response shape", "schema"))).toEqual({
+      text: "API response changed, aaplot may need an update",
+      alert: true,
+    });
+    expect(failed(new ApiError("HTTP 500", "http", 500))).toEqual({
+      text: "API error (HTTP 500)",
+      alert: true,
+    });
+    expect(failed(new ApiError("slow down", "http", 429)).text).toBe("rate limited by the API (429)");
+    expect(failed(new Error("boom"))).toEqual({ text: "refresh failed: boom", alert: true });
+    for (const error of [new ApiError("x", "http", 401), new ApiError("x", "schema"), new Error("x")]) {
+      expect(failed(error).text).not.toContain("offline");
+    }
   });
 });
 

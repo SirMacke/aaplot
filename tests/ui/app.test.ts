@@ -281,6 +281,11 @@ describe("App shell", () => {
 
       await waitForFrame(stdout, "rejected by the API (401)");
       expect(await stored.read()).toBe("stored-good-key");
+      // The key screen names the variable: a key pasted here would lose to it again.
+      const frame = lastFrame(stdout);
+      expect(frame).toContain("AA_API_KEY was rejected by the API (401)");
+      expect(frame).toContain("fix or unset it — at the next start it replaces a key pasted here");
+      expect(frame).not.toContain("check it and paste again");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -303,6 +308,8 @@ describe("App shell", () => {
 
       await waitForFrame(stdout, "rejected by the API (401)");
       expect(await keyStore.read()).toBeNull();
+      expect(lastFrame(stdout)).toContain("that key was rejected by the API (401) — check it and paste again");
+      expect(lastFrame(stdout)).not.toContain("AA_API_KEY was rejected");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -344,6 +351,11 @@ describe("App shell", () => {
       await waitForFrame(stdout, "35/35");
       expect(getState().data.staleReason).toBe(staleReason);
       expect(getState().data.cacheWriteError).toBe(cacheWriteError);
+      // The footer says what is wrong; the network is fine, so it is not "offline".
+      const frame = lastFrame(stdout);
+      expect(frame).toContain("saved API key rejected (401) — cached data");
+      expect(frame).toContain("cache not saved — next start fetches again");
+      expect(frame).not.toContain("offline");
       setState({ tab: "media" });
       await vi.waitFor(() => expect(getState().data.arenaStaleReasons.tts).toBe(staleReason));
     } finally {
