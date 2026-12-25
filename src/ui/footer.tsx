@@ -15,7 +15,7 @@ export interface FooterProps {
   storedAt: number | null;
   indexVersion: number | null;
   /** Why the models are old; null when they are current. */
-  staleReason: StaleReason | null;
+  staleReason?: StaleReason | null;
   /** The same for the arena on screen, on the Media tab. */
   arenaStaleReason?: StaleReason | null;
   cacheWriteError?: Error | null;
@@ -28,7 +28,7 @@ const SEPARATOR = "  ·  ";
 function notices(props: FooterProps): FooterNotice[] {
   const keyFromEnv = props.keyFromEnv ?? false;
   const list: FooterNotice[] = [];
-  if (props.staleReason !== null) {
+  if (props.staleReason != null) {
     const reason = describeStaleReason(props.staleReason, keyFromEnv);
     list.push({ ...reason, text: `${reason.text} — cached data` });
   } else if (props.arenaStaleReason != null) {
