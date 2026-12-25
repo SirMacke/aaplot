@@ -41,17 +41,15 @@ export function keyToAction(
     if (input === "q") return { type: "quit" };
     return null;
   }
-  if (context.presetInputOpen || context.presetListOpen) {
-    if (helpOpen) {
-      if (key.escape || input === "?") return { type: "close-overlay" };
-      if (input === "q") return { type: "quit" };
-      return null;
-    }
-    if (input === "q") return { type: "quit" };
-    if (input === "?") return { type: "toggle-help" };
-    return null;
+  // A text field on screen gets every character, q and ? included. Its open flag can outlive its tab
+  // when a tab key and the opening key arrive together, so check the tab too.
+  const { tab } = context;
+  const searchVisible = context.searchOpen && (tab === undefined || tab === "models");
+  const presetInputVisible = context.presetInputOpen && (tab === undefined || tab === "plot");
+  if (screen === "main" && (searchVisible || presetInputVisible)) {
+    return helpOpen && key.escape ? { type: "close-overlay" } : null;
   }
-  if (context.searchOpen || context.detailOpen) {
+  if (context.detailOpen || context.presetListOpen) {
     if (helpOpen) {
       if (key.escape || input === "?") return { type: "close-overlay" };
       if (input === "q") return { type: "quit" };

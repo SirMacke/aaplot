@@ -189,6 +189,34 @@ describe("App shell", () => {
     });
   });
 
+  it("types q and ? in the search box", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "35/35");
+    stdin.write("/");
+    await waitForFrame(stdout, "search:");
+    stdin.write("q");
+    await waitForFrame(stdout, "search: q esc cancel");
+    stdin.write("?");
+    await waitForFrame(stdout, "search: q? esc cancel");
+    expect(lastFrame(stdout)).not.toContain("keyboard shortcuts");
+  });
+
+  it("types q and ? in the preset name", async () => {
+    const { stdout, stdin } = mountApp({ demo: true, widthOverride: 140 });
+
+    await waitForFrame(stdout, "35/35");
+    stdin.write("2");
+    await waitForFrame(stdout, "intel vs $/task");
+    stdin.write("s");
+    await waitForFrame(stdout, "preset name:");
+    stdin.write("q");
+    await waitForFrame(stdout, "preset name: q esc cancel");
+    stdin.write("?");
+    await waitForFrame(stdout, "preset name: q? esc cancel");
+    expect(lastFrame(stdout)).not.toContain("keyboard shortcuts");
+  });
+
   it("shows onboarding when no key is stored", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-onboard-"));
     try {

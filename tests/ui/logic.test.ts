@@ -144,4 +144,36 @@ describe("overlay key routing", () => {
       keyToAction("", { tab: true }, "main", false, { tab: "models", searchOpen: true }),
     ).toBeNull();
   });
+
+  it("leaves q and ? to an open text field, also with help showing", () => {
+    for (const context of [{ searchOpen: true }, { presetInputOpen: true }]) {
+      for (const helpOpen of [false, true]) {
+        expect(keyToAction("q", {}, "main", helpOpen, context)).toBeNull();
+        expect(keyToAction("?", {}, "main", helpOpen, context)).toBeNull();
+      }
+      expect(keyToAction("", { escape: true }, "main", true, context)).toEqual({
+        type: "close-overlay",
+      });
+    }
+  });
+
+  it("keeps every key working when a text field was left open on another tab", () => {
+    for (const context of [
+      { tab: "plot", searchOpen: true },
+      { tab: "models", presetInputOpen: true },
+    ] as const) {
+      expect(keyToAction("q", {}, "main", false, context)).toEqual({ type: "quit" });
+      expect(keyToAction("?", {}, "main", false, context)).toEqual({ type: "toggle-help" });
+      expect(keyToAction("", { tab: true }, "main", false, context)).toEqual({ type: "next-tab" });
+      expect(keyToAction("q", {}, "error", false, context)).toEqual({ type: "quit" });
+    }
+  });
+
+  it("keeps q and ? as commands in overlays without a text field", () => {
+    for (const context of [{ detailOpen: true }, { presetListOpen: true }]) {
+      expect(keyToAction("q", {}, "main", false, context)).toEqual({ type: "quit" });
+      expect(keyToAction("?", {}, "main", false, context)).toEqual({ type: "toggle-help" });
+      expect(keyToAction("?", {}, "main", true, context)).toEqual({ type: "close-overlay" });
+    }
+  });
 });
