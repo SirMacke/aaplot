@@ -150,7 +150,7 @@ describe("runOneShot", () => {
     const rejected = await run(["models"], respond({ error: "invalid key" }, 401));
     expect(rejected).toMatchObject({ source: "cache", stale: true });
     expect(rejected.err).toBe(
-      "aaplot: warning: showing cached data from 1970-01-01T00:00:00.000Z: the API rejected your key (401) — check AA_API_KEY or run aaplot to paste a new one\n",
+      "aaplot: warning: showing cached data from 1970-01-01T00:00:00.000Z: the API rejected your key (401) — check AA_API_KEY or run aaplot and press r to paste a new one\n",
     );
     expect((await run(["plot"], respond({ hello: 1 }, 200))).err).toMatch(
       /^aaplot: warning: .*: unexpected .* response shape — aaplot may need an update/,

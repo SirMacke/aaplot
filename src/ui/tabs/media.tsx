@@ -94,7 +94,8 @@ export function MediaTab(props: MediaTabProps) {
 
   React.useEffect(() => {
     if (props.demo) return;
-    if ((props.arenas[props.arena] ?? []).length > 0) return;
+    // An arena can be empty: asking again for that would never stop.
+    if (props.arenas[props.arena] !== undefined) return;
     props.onLoadArena?.(props.arena);
   }, [props.demo, props.arena, props.arenas, props.onLoadArena]);
 
