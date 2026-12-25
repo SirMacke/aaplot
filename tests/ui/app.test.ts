@@ -281,6 +281,11 @@ describe("App shell", () => {
 
       await waitForFrame(stdout, "rejected by the API (401)");
       expect(await stored.read()).toBe("stored-good-key");
+      // The key screen names the variable: a key pasted here would lose to it again.
+      const frame = lastFrame(stdout);
+      expect(frame).toContain("AA_API_KEY was rejected by the API (401)");
+      expect(frame).toContain("fix or unset it — at the next start it replaces a key pasted here");
+      expect(frame).not.toContain("check it and paste again");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -303,6 +308,8 @@ describe("App shell", () => {
 
       await waitForFrame(stdout, "rejected by the API (401)");
       expect(await keyStore.read()).toBeNull();
+      expect(lastFrame(stdout)).toContain("that key was rejected by the API (401) — check it and paste again");
+      expect(lastFrame(stdout)).not.toContain("AA_API_KEY was rejected");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -344,6 +351,11 @@ describe("App shell", () => {
       await waitForFrame(stdout, "35/35");
       expect(getState().data.staleReason).toBe(staleReason);
       expect(getState().data.cacheWriteError).toBe(cacheWriteError);
+      // The footer says what is wrong; the network is fine, so it is not "offline".
+      const frame = lastFrame(stdout);
+      expect(frame).toContain("saved API key rejected (401) — cached data");
+      expect(frame).toContain("cache not saved — next start fetches again");
+      expect(frame).not.toContain("offline");
       setState({ tab: "media" });
       await vi.waitFor(() => expect(getState().data.arenaStaleReasons.tts).toBe(staleReason));
     } finally {
@@ -385,6 +397,152 @@ describe("App shell", () => {
     }
   });
 
+  it("drops an arena's rejected-key notice once a new key works, and asks for the arena again", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-arena-newkey-"));
+    try {
+      const keyStore = new KeyStore(dir, {});
+      await keyStore.write("old-key");
+      const rejected = { kind: "error", error: new ApiError("invalid key", "http", 401) } as const;
+      const models = {
+        models: demoModels(),
+        rateLimit: null,
+        indexVersion: 5,
+        storedAt: Date.now(),
+        fromCache: true,
+        stale: false,
+        staleReason: null,
+        cacheWriteError: null,
+        arenas: {},
+      };
+      // The models are fresh in the cache, so only a forced refresh meets the 401.
+      const loadModels = vi.fn(async (apiKey: string, force: boolean) =>
+        apiKey === "old-key" && force ? { ...models, stale: true, staleReason: rejected } : models,
+      );
+      const loadArena = vi.fn(async (apiKey: string) => ({
+        entries: demoArenas().tts,
+        rateLimit: null,
+        fromCache: apiKey === "old-key",
+        staleReason: apiKey === "old-key" ? rejected : null,
+        cacheWriteError: null,
+      }));
+      const { stdout, stdin } = mountApp({
+        keyStore,
+        widthOverride: 140,
+        serviceFactory: (apiKey) =>
+          ({
+            loadModels: (options: { force?: boolean } = {}) => loadModels(apiKey, options.force ?? false),
+            loadArena: () => loadArena(apiKey),
+          }) as unknown as DataService,
+      });
+
+      await waitForFrame(stdout, "35/35");
+      setState({ tab: "media" });
+      await waitForFrame(stdout, "saved API key rejected (401) — cached arena data");
+
+      stdin.write("r");
+      await waitForFrame(stdout, "Paste your key");
+      stdin.write("new-key-1234567890");
+      stdin.write("\n");
+
+      await vi.waitFor(() => expect(loadArena).toHaveBeenLastCalledWith("new-key-1234567890"));
+      await waitForFrame(stdout, "models ranked by ELO");
+      await vi.waitFor(() => expect(getState().data.arenaStaleReasons.tts).toBeNull());
+      expect(lastFrame(stdout)).not.toContain("rejected (401)");
+      expect(getState().data.arenas.tts).toEqual(demoArenas().tts);
+      // Asked for again once, not in a loop.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(loadArena).toHaveBeenCalledTimes(2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("drops an arena's unreachable notice after a refresh that works, and asks for the arena again", async () => {
+    const unreachable = {
+      kind: "error",
+      error: new ApiError("network error: fetch failed", "network"),
+    } as const;
+    let reachable = false;
+    const loadArena = vi.fn(async () => ({
+      entries: demoArenas().tts,
+      rateLimit: null,
+      fromCache: !reachable,
+      staleReason: reachable ? null : unreachable,
+      cacheWriteError: null,
+    }));
+    const loadModels = vi.fn(async () => ({
+      models: demoModels(),
+      rateLimit: null,
+      indexVersion: 5,
+      storedAt: Date.now(),
+      fromCache: false,
+      stale: false,
+      staleReason: null,
+      cacheWriteError: null,
+      arenas: {},
+    }));
+    const { stdout, stdin } = mountApp({
+      keyStore: { read: async () => "test-key", isEnvKey: () => false } as unknown as KeyStore,
+      widthOverride: 140,
+      serviceFactory: () => ({ loadModels, loadArena }) as unknown as DataService,
+    });
+
+    await waitForFrame(stdout, "35/35");
+    setState({ tab: "media" });
+    await waitForFrame(stdout, "cannot reach the API — cached arena data");
+
+    reachable = true;
+    stdin.write("r");
+    await vi.waitFor(() => expect(loadArena).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(getState().data.arenaStaleReasons.tts).toBeNull());
+    await waitForFrame(stdout, "models ranked by ELO");
+    expect(lastFrame(stdout)).not.toContain("cannot reach the API");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(loadArena).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps an arena's notice when the refresh itself fails", async () => {
+    const unreachable = {
+      kind: "error",
+      error: new ApiError("network error: fetch failed", "network"),
+    } as const;
+    const loadArena = vi.fn(async () => ({
+      entries: demoArenas().tts,
+      rateLimit: null,
+      fromCache: true,
+      staleReason: unreachable,
+      cacheWriteError: null,
+    }));
+    const snapshot = {
+      models: demoModels(),
+      rateLimit: null,
+      indexVersion: 5,
+      storedAt: Date.now(),
+      fromCache: true,
+      stale: false,
+      staleReason: null,
+      cacheWriteError: null,
+      arenas: {},
+    };
+    const loadModels = vi.fn(async (options: { force?: boolean } = {}) =>
+      options.force === true ? { ...snapshot, stale: true, staleReason: unreachable } : snapshot,
+    );
+    const { stdout, stdin } = mountApp({
+      keyStore: { read: async () => "test-key", isEnvKey: () => false } as unknown as KeyStore,
+      widthOverride: 140,
+      serviceFactory: () => ({ loadModels, loadArena }) as unknown as DataService,
+    });
+
+    await waitForFrame(stdout, "35/35");
+    setState({ tab: "media" });
+    await waitForFrame(stdout, "cannot reach the API — cached arena data");
+
+    stdin.write("r");
+    await waitForFrame(stdout, "cannot reach the API — cached data");
+    expect(getState().data.arenaStaleReasons.tts).toBe(unreachable);
+    expect(loadArena).toHaveBeenCalledTimes(1);
+  });
+
   it("asks once for an arena without entries", async () => {
     const loadArena = vi.fn(async () => ({
       entries: [],
@@ -408,7 +566,7 @@ describe("App shell", () => {
       loadArena,
     };
     const { stdout } = mountApp({
-      keyStore: { read: async () => "test-key" } as unknown as KeyStore,
+      keyStore: { read: async () => "test-key", isEnvKey: () => false } as unknown as KeyStore,
       widthOverride: 140,
       serviceFactory: () => service as unknown as DataService,
     });

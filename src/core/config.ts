@@ -58,6 +58,11 @@ export class KeyStore {
     }
   }
 
+  /** Whether `apiKey` is the key `AA_API_KEY` supplies, which `read` prefers to the stored one. */
+  isEnvKey(apiKey: string): boolean {
+    return this.env[API_KEY_ENV_VAR] === apiKey;
+  }
+
   /** Removes the stored key if it is `apiKey`. A key from the environment is not stored. */
   async forget(apiKey: string): Promise<void> {
     if ((await this.readStored()) === apiKey) await rm(this.filePath, { force: true });

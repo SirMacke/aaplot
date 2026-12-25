@@ -2,8 +2,9 @@ import { Box, Text, useApp, useInput, useStdout } from "ink";
 import React from "react";
 import { ApiError } from "../api/client.js";
 import { demoModels, demoArenas } from "../api/demo.js";
+import type { MediaArenaKind } from "../api/schemas.js";
 import { FileCache } from "../core/cache.js";
-import { KeyStore, getConfigPaths } from "../core/config.js";
+import { API_KEY_ENV_VAR, KeyStore, getConfigPaths } from "../core/config.js";
 import { DataService } from "../core/data.js";
 import { Footer } from "./footer.js";
 import { Help } from "./help.js";
@@ -149,6 +150,18 @@ export default function App(props: AppProps) {
           throw reason.error;
         }
         const current = getState();
+        const arenas = { ...current.data.arenas, ...snapshot.arenas };
+        let arenaStaleReasons = current.data.arenaStaleReasons;
+        if (snapshot.staleReason == null) {
+          // This load worked, with this key. A reason an arena was old for
+          // dates from before it: a key since replaced, a network since back.
+          // Those arenas go, reason and entries, so the Media tab asks once
+          // more for the one on screen and for the others when they are opened.
+          for (const kind of Object.keys(arenaStaleReasons) as MediaArenaKind[]) {
+            if (arenaStaleReasons[kind] != null) delete arenas[kind];
+          }
+          arenaStaleReasons = {};
+        }
         setState({
           screen: "main",
           error: null,
@@ -161,18 +174,23 @@ export default function App(props: AppProps) {
             stale: snapshot.stale,
             staleReason: snapshot.staleReason,
             cacheWriteError: snapshot.cacheWriteError,
-            arenas: { ...current.data.arenas, ...snapshot.arenas },
-            arenaStaleReasons: current.data.arenaStaleReasons,
+            arenas,
+            arenaStaleReasons,
           },
         });
       } catch (error) {
         if (isRejectedKey(error)) {
+          // AA_API_KEY wins over a saved key at every start, so pasting a new
+          // key cannot fix a rejected one from the environment for good.
+          const fromEnv = keyStore.isEnvKey(apiKey);
           // Without a key the next start could not show the cached data.
           if (!hasCachedData) await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",
-            error: "that key was rejected by the API (401) — check it and paste again",
+            error: fromEnv
+              ? `${API_KEY_ENV_VAR} was rejected by the API (401)\nfix or unset it — at the next start it replaces a key pasted here`
+              : "that key was rejected by the API (401) — check it and paste again",
           });
           return;
         }
@@ -339,7 +357,12 @@ export default function App(props: AppProps) {
           rateLimit={state.data.rateLimit}
           storedAt={state.data.storedAt}
           indexVersion={state.data.indexVersion}
-          stale={state.data.stale}
+          staleReason={state.data.staleReason}
+          arenaStaleReason={
+            state.tab === "media" ? (state.data.arenaStaleReasons[state.mediaArena] ?? null) : null
+          }
+          cacheWriteError={state.data.cacheWriteError}
+          keyFromEnv={state.apiKey !== null && keyStore.isEnvKey(state.apiKey)}
         />
       ) : null}
     </Box>
