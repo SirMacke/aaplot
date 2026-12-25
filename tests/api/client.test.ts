@@ -166,6 +166,45 @@ describe("ApiClient retries", () => {
   });
 });
 
+describe("ApiClient network errors", () => {
+  const cutOff = () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"tier":'));
+          controller.error(new TypeError("terminated"));
+        },
+      }),
+      { status: 200 },
+    );
+
+  it("retries a response that is cut off while it is read", async () => {
+    const sleepFn = makeSleep();
+    const client = makeClient(mockFetch([cutOff(), jsonResponse(ttsArena)]), sleepFn);
+    expect((await client.getArena("tts")).entries.length).toBeGreaterThan(0);
+    expect(sleepFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a response that keeps being cut off as a network error", async () => {
+    const fetchFn = vi.fn(async () => cutOff()) as unknown as typeof fetch;
+    await expect(makeClient(fetchFn, makeSleep()).getArena("tts")).rejects.toMatchObject({
+      kind: "network",
+      message: "network error: terminated",
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+  });
+
+  it("names a key that cannot be sent, without a request and without showing the key", async () => {
+    const fetchFn = vi.fn() as unknown as typeof fetch;
+    const client = new ApiClient({ apiKey: "abc\u2014def", fetchFn, sleepFn: makeSleep() });
+    const error = await client.getArena("tts").catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ kind: "key", status: null });
+    expect((error as ApiError).message).toContain("character that cannot be sent");
+    expect((error as ApiError).message).not.toContain("abc");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
 describe("ApiClient errors", () => {
   it("throws an ApiError with the server message on 401", async () => {
     const fetchMock = vi.fn(

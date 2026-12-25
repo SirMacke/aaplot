@@ -155,12 +155,15 @@ export default function App(props: AppProps) {
           },
         });
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
+        if (error instanceof ApiError && (error.status === 401 || error.kind === "key")) {
           await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",
-            error: "that key was rejected by the API (401) — check it and paste again",
+            error:
+              error.kind === "key"
+                ? error.message
+                : "that key was rejected by the API (401) — check it and paste again",
           });
           return;
         }
@@ -213,7 +216,8 @@ export default function App(props: AppProps) {
         if (active) await loadSavedPlotPins();
         return;
       }
-      const storedKey = await keyStore.read();
+      // Offline mode only reads the cache, so it works without a key.
+      const storedKey = (await keyStore.read()) ?? (props.offline ? "" : null);
       if (!active) return;
       if (storedKey === null) {
         setState({ screen: "onboarding" });

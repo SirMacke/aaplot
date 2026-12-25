@@ -6,6 +6,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import { demoArenas, demoModels } from "../../src/api/demo.js";
+import { FileCache } from "../../src/core/cache.js";
 import { KeyStore } from "../../src/core/config.js";
 import { DataService } from "../../src/core/data.js";
 import { stripAnsi } from "../../src/core/oneshot.js";
@@ -346,6 +347,55 @@ describe("App shell", () => {
       expect(getState().data.cacheWriteError).toBe(cacheWriteError);
       setState({ tab: "media" });
       await vi.waitFor(() => expect(getState().data.arenaStaleReasons.tts).toBe(staleReason));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("needs no key with --offline", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-offline-"));
+    try {
+      const loadModels = vi.fn(async () => ({
+        models: demoModels(),
+        rateLimit: null,
+        indexVersion: 5,
+        storedAt: Date.now(),
+        fromCache: true,
+        stale: false,
+        staleReason: null,
+        cacheWriteError: null,
+        arenas: {},
+      }));
+      const { stdout, stdin } = mountApp({
+        offline: true,
+        keyStore: new KeyStore(dir, {}),
+        widthOverride: 140,
+        serviceFactory: () => ({ loadModels }) as unknown as DataService,
+      });
+
+      await waitForFrame(stdout, "35/35");
+      stdin.write("r");
+      await vi.waitFor(() => expect(loadModels).toHaveBeenCalledTimes(2));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("asks for the key again when the stored one cannot be sent", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aaplot-key-"));
+    try {
+      const keyStore = new KeyStore(dir, {});
+      await keyStore.write("abc\u2014def");
+      const { stdout } = mountApp({
+        keyStore,
+        widthOverride: 140,
+        serviceFactory: (apiKey) =>
+          new DataService({ apiKey, cache: new FileCache(path.join(dir, "cache")) }),
+      });
+
+      await waitForFrame(stdout, "character that cannot be sent");
+      expect(lastFrame(stdout)).toContain("Paste your key");
+      expect(await keyStore.read()).toBeNull();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

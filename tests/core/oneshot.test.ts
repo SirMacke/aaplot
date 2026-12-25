@@ -305,6 +305,38 @@ describe("aaplot plot", () => {
     }
   });
 
+  it("does not round costs in the plot medians or the compare metrics", () => {
+    const tiny = demoModels().map((model) =>
+      model.slug === "kestrel-1"
+        ? {
+            ...model,
+            pricing: {
+              ...model.pricing,
+              price_1m_input_tokens: 0.00004,
+              price_1m_output_tokens: 0.00516,
+            },
+          }
+        : model,
+    );
+    const plot = JSON.parse(
+      formatPlotJson(
+        tiny.filter((model) => model.slug === "kestrel-1"),
+        META,
+        { ...PLOT_OPTIONS, x: "output_price" },
+      ),
+    ) as { median_x: number; points: Array<{ slug: string; x: number }> };
+    expect(plot.points).toMatchObject([{ slug: "kestrel-1", x: 0.00516 }]);
+    expect(plot.median_x).toBe(0.00516);
+
+    const compare = JSON.parse(formatCompareJson(tiny, META, ["kestrel-1"])) as {
+      metrics: Array<{ id: string; values: Record<string, number> }>;
+    };
+    const valueOf = (id: string) =>
+      compare.metrics.find((metric) => metric.id === id)?.values["kestrel-1"];
+    expect(valueOf("input_price")).toBe(0.00004);
+    expect(valueOf("output_price")).toBe(0.00516);
+  });
+
   it("keeps quadrant_id stable when the Y axis relabels quadrants", () => {
     for (const y of Y_AXES) {
       const parsed = JSON.parse(formatPlotJson(demoModels(), META, { ...PLOT_OPTIONS, y })) as {

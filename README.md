@@ -35,7 +35,7 @@ Set `AA_API_KEY`, or paste the key on first run. aaplot stores it as plaintext J
 aaplot                 # TUI
 aaplot --demo          # synthetic data, no key, no quota
 aaplot --ascii         # ASCII plot markers (no braille)
-aaplot --offline       # cached data only
+aaplot --offline       # cached data only, no key needed
 aaplot --creator openai --min-quality 40 --cheap
 aaplot --help
 aaplot --version       # or -v
