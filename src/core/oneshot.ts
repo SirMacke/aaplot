@@ -334,7 +334,7 @@ export function formatPlotJson(
     total: info.total,
     plotted: info.plotted,
     omitted: info.omitted,
-    median_x: roundTo(stats.medianX),
+    median_x: stats.medianX,
     median_y: roundTo(stats.medianY),
     points: info.points.map((point) => {
       const model = bySlug.get(point.label);
@@ -399,6 +399,9 @@ export function unknownSlugsMessage(models: FreeModel[], missing: string[]): str
   return `unknown model slug${missing.length > 1 ? "s" : ""}: ${parts.join(", ")} — list slugs with \`aaplot models\``;
 }
 
+/** Never rounded: a tiny cost would read as $0, and `models` in the same document has it in full. */
+const COST_METRICS: ReadonlySet<string> = new Set(["task_cost", "input_price", "output_price"]);
+
 export function formatCompareJson(models: FreeModel[], meta: DatasetMeta, slugs: string[]): string {
   const resolved = resolveCompareModels(models, slugs);
   const floor = valueFloor(models);
@@ -412,10 +415,11 @@ export function formatCompareJson(models: FreeModel[], meta: DatasetMeta, slugs:
       label: metric.label,
       better: metric.better,
       values: Object.fromEntries(
-        resolved.map((model) => [
-          model.slug,
-          metric.id === "release" ? model.release_date : roundTo(metric.value(model, floor)),
-        ]),
+        resolved.map((model) => {
+          const value = metric.value(model, floor);
+          if (metric.id === "release") return [model.slug, model.release_date];
+          return [model.slug, COST_METRICS.has(metric.id) ? value : roundTo(value)];
+        }),
       ),
       winners: resolved.filter((_model, index) => winners[index]).map((model) => model.slug),
     };

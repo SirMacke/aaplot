@@ -98,6 +98,18 @@ describe("runOneShot", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it("needs no key for --offline when there is cached data", async () => {
+    const fetchFn = okFetch();
+    await liveService(false, fetchFn).loadModels();
+    const { io, out, err } = capture({
+      serviceFactory: (_key, offline) => liveService(offline, fetchFn),
+    });
+    expect(await runOneShot(parseArgs(["models", "--offline", "--json"]), io)).toBe(0);
+    expect(JSON.parse(out())).toMatchObject({ source: "cache" });
+    expect(err()).toBe("");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it("reports offline mode with an empty cache", async () => {
     const fetchFn = okFetch();
     const { io, err } = capture({

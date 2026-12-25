@@ -95,8 +95,8 @@ function TabContent(props: {
   }
 }
 
-function isRejectedKey(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
+function needsNewKey(error: unknown): error is ApiError {
+  return error instanceof ApiError && (error.status === 401 || error.kind === "key");
 }
 
 export default function App(props: AppProps) {
@@ -143,7 +143,7 @@ export default function App(props: AppProps) {
       try {
         const snapshot = await makeService(apiKey).loadModels(force ? { force: true } : {});
         const reason = snapshot.staleReason;
-        if (force && reason?.kind === "error" && isRejectedKey(reason.error)) {
+        if (force && reason?.kind === "error" && needsNewKey(reason.error)) {
           // The user asked for new data, which takes a new key.
           hasCachedData = true;
           throw reason.error;
@@ -166,13 +166,16 @@ export default function App(props: AppProps) {
           },
         });
       } catch (error) {
-        if (isRejectedKey(error)) {
+        if (needsNewKey(error)) {
           // Without a key the next start could not show the cached data.
           if (!hasCachedData) await keyStore.forget(apiKey);
           setState({
             apiKey: null,
             screen: "onboarding",
-            error: "that key was rejected by the API (401) — check it and paste again",
+            error:
+              error.kind === "key"
+                ? error.message
+                : "that key was rejected by the API (401) — check it and paste again",
           });
           return;
         }
@@ -225,7 +228,8 @@ export default function App(props: AppProps) {
         if (active) await loadSavedPlotPins();
         return;
       }
-      const storedKey = await keyStore.read();
+      // Offline mode only reads the cache, so it works without a key.
+      const storedKey = (await keyStore.read()) ?? (props.offline ? "" : null);
       if (!active) return;
       if (storedKey === null) {
         setState({ screen: "onboarding" });

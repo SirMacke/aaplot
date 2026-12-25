@@ -210,11 +210,14 @@ export class ApiClient {
     const headers = this.requestHeaders();
     for (let attempt = 0; ; attempt++) {
       let response: Response;
+      let text: string;
       try {
         response = await this.fetchFn(url, {
           headers,
           signal: AbortSignal.timeout(this.timeoutMs),
         });
+        // The connection can also break, or time out, while the body arrives.
+        text = await response.text();
       } catch (error) {
         if (attempt < this.maxRetries) {
           await this.sleepFn(this.backoffMs(attempt));
@@ -226,7 +229,6 @@ export class ApiClient {
         await this.sleepFn(this.backoffMs(attempt));
         continue;
       }
-      const text = await response.text();
       const rateLimit = parseRateLimit(response.headers);
       if (!response.ok) {
         const errorBody = parseErrorBody(text);

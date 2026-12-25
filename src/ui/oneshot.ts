@@ -84,15 +84,15 @@ async function loadDataset(
   const env = io.env ?? process.env;
   const keyStore = io.keyStore ?? new KeyStore(getConfigPaths().config, env);
   const apiKey = await keyStore.read();
-  if (apiKey === null) {
+  if (apiKey === null && !args.offline) {
     return {
       error: `no API key — set ${API_KEY_ENV_VAR}, run aaplot once to paste one, or use --demo`,
     };
   }
   const service =
-    io.serviceFactory?.(apiKey, args.offline) ??
+    io.serviceFactory?.(apiKey ?? "", args.offline) ??
     new DataService({
-      apiKey,
+      apiKey: apiKey ?? "",
       cache: new FileCache(getConfigPaths().cache),
       offline: args.offline,
     });
